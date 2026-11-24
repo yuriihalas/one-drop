@@ -55,7 +55,25 @@ const float N=120.;
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*noise(p);p=p*2.03+7.1;a*=.5;}return s;}
-float H(vec2 s){return texture(uH,s/N).r;}
+// the height field; close to the replay drop it is read with a cubic B-spline, so the crater stays round in close-up
+float Hl(vec2 s){return texture(uH,s/N).r;}
+float Hb(vec2 s){vec2 u=s-.5,i=floor(u),f=u-i,f2=f*f,f3=f2*f;vec2 w0=(1.-3.*f+3.*f2-f3)/6.,w1=(4.-6.*f2+3.*f3)/6.,w2=(1.+3.*f+3.*f2-3.*f3)/6.,w3=f3/6.;
+vec2 g0=w0+w1,g1=w2+w3,p0=(i+.5-1.+w1/g0)/N,p1=(i+.5+1.+w3/g1)/N;
+return g0.y*(g0.x*texture(uH,p0).r+g1.x*texture(uH,vec2(p1.x,p0.y)).r)+g1.y*(g0.x*texture(uH,vec2(p0.x,p1.y)).r+g1.x*texture(uH,p1).r);}
+// the near field of the replay, in drop radii: a bowl opens, its lip rises, the bowl closes and swells into the foot of the jet,
+// the jet falls back and leaves a dimple, and the pinched drop lands; rings run outward all along. Photographs of drop impacts
+// show this glassy smooth, and the grid of the wave model is too coarse for it, so here it is a formula; farther out and later it is the wave model.
+float bump(float t,float a,float b){float u=clamp((t-a)/(b-a),0.,1.);return sin(3.14159*u);}
+float splRc(float td){return 1.5+2.9*sqrt(min(td/.34,1.));}
+float splNear(float d,float td){float Rc=splRc(td),q=d/(Rc*.82),lip=(d-Rc)/.62;
+float z=-2.5*bump(td,0.,.5)*exp(-q*q*q)+.5*bump(td,0.,.48)*exp(-lip*lip);
+z+=1.15*bump(td,.3,.98)*exp(-d*d/2.2)-.35*bump(td,.36,1.05)*exp(-(d-3.)*(d-3.)/1.6);
+z-=1.1*bump(td,.9,1.32)*exp(-d*d/2.4)-.5*bump(td,1.12,1.6)*exp(-d*d/3.)+.7*bump(td,1.33,1.55)*exp(-d*d/1.4);
+float r0=Rc+5.5*td,e=(d-r0+1.5)/(2.+2.5*td);z+=.2*smoothstep(.04,.3,td)*cos((d-r0)*3.1)*exp(-e*e)*smoothstep(Rc*.6,Rc*1.1,d)/(1.+td);
+float e2=(d-5.*(td-.55))/1.7;z+=.13*smoothstep(.6,.8,td)*cos((d-5.*(td-.55))*3.)*exp(-e2*e2);
+return z/15.;}
+float H(vec2 s){if(uDrop.w<.5)return Hl(s);float d=length(s-uDrop.xy);if(d>17.||uDrop.z<0.)return Hl(s);
+float b=d<14.?Hb(s):Hl(s),w=(1.-smoothstep(8.,16.,d))*(1.-smoothstep(1.02,1.5,uDrop.z));return mix(b,splNear(d,uDrop.z),w);}
 float ell(vec2 s){vec2 q=(s-uPond.xy)/uPond.zw;return dot(q,q);}
 float depthAt(vec2 s){float d=min(1.,(1.-ell(s))*uBase);for(int i=0;i<4;i++){vec2 q=s-uBar[i].xy;d-=uBar[i].z*exp(-dot(q,q)/uBar[i].w);}return clamp(d,.1,2.);}
 float shore(vec2 s){float r=(1.-sqrt(ell(s)))*min(uPond.z,uPond.w);for(int i=0;i<2;i++)r=min(r,length(s-uLand[i].xy)-uLand[i].z);return r;}
@@ -86,6 +104,33 @@ return mix(body,sky(normalize(R),L),clamp(F*1.3+.18,0.,1.))+sunCol()*pow(max(dot
 float cylV(vec3 ro,vec3 rd,vec2 c,float r,float z0,float z1,out vec3 nn){vec2 oc=ro.xy-c;float a=dot(rd.xy,rd.xy),b=dot(oc,rd.xy),cc=dot(oc,oc)-r*r,dd=b*b-a*cc;nn=vec3(0.,0.,1.);if(dd<0.||a<1e-6)return -1.;
 float t=(-b-sqrt(dd))/a,z=ro.z+rd.z*t;if(t<0.||z<z0||z>z1)return -1.;nn=normalize(vec3(oc+rd.xy*t,0.));return t;}
 float sph(vec3 ro,vec3 rd,vec3 c,float r){vec3 oc=ro-c;float b=dot(oc,rd),h=b*b-dot(oc,oc)+r*r;if(h<0.)return -1.;return -b-sqrt(h);}
+// ray against an ellipsoid: radius r, stretched by s along the unit axis a; nn gets the surface normal
+float ellI(vec3 ro,vec3 rd,vec3 c,vec3 a,float s,float r,out vec3 nn){float k=1./s-1.;vec3 o=ro-c,mo=o+a*dot(o,a)*k,md=rd+a*dot(rd,a)*k;
+float A=dot(md,md),B=dot(mo,md),D=B*B-A*(dot(mo,mo)-r*r);nn=vec3(0.,0.,1.);if(D<0.)return -1.;float t=(-B-sqrt(D))/A;if(t<0.)return -1.;vec3 q=mo+md*t;nn=normalize(q+a*dot(q,a)*k);return t;}
+float smin(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
+// what a solid lump of clear water shows: the world bent through it and turned upside down, so its lower part is bright with sky
+// and its upper part dark with water, under the sky mirrored on its skin
+vec3 wglass(vec3 n,vec3 rd,vec3 L,vec3 bg){float F=.02+.98*pow(1.-clamp(dot(n,-rd),0.,1.),5.);vec3 T=refract(rd,n,.75),n2=normalize(n-2.*dot(n,T)*T),T2=refract(T,-n2,1.333);
+if(dot(T2,T2)<.1)T2=reflect(T,-n2);vec3 R=reflect(rd,n);R.z=abs(R.z)+.02;
+vec3 inn=mix(bg*mix(.5,.95,smoothstep(.9,.2,abs(n.z))),sky(normalize(vec3(T2.xy,abs(T2.z)+.03)),L)*.95,smoothstep(-.34,.06,T2.z));vec3 Hv=normalize(L-rd);
+return mix(inn,sky(normalize(R),L),clamp(F,0.,.9))+sunCol()*(pow(max(dot(normalize(R),L),0.),240.)*3.+pow(max(dot(T2,L),0.),40.)*.8+pow(max(dot(n,Hv),0.),90.)*1.1);}
+// the replay splash as a distance field, in impact time td. The crown: a thin sheet that stands on the crater's lip and leans out,
+// with a thicker rim that draws threads out of itself, each with a bead at its tip. The Worthington jet: a column that beads along its length.
+float splCrownH(float td){return td<.42?3.1*sin(3.14159*pow(td/.42,.8)):0.;}
+float splLean(float z){return z*.16+z*z*.1;}
+vec2 splJet(float td){float tj=td-.26;if(tj<=0.||tj>=.68)return vec2(0.);return vec2(6.4*sin(3.14159*pow(tj/.68,.9)),.3+.16*(1.-tj/.68));}
+vec2 splD2(vec3 p,vec2 c,float td){vec2 o=p.xy-c;float rho=length(o),hc=splCrownH(td),dc=1e3,dj=1e3;
+if(hc>.08){float an=atan(o.y,o.x),Rc=splRc(td),hw=hc*(.9+.09*sin(an*3.+1.)+.06*sin(an*7.+4.)),sl=.16+.2*clamp(p.z,0.,hw);
+float w=.045+.05*(1.-td/.42)+.3*exp(-max(p.z-.35,0.)*4.)+.018*sin(p.z*7.-td*30.)*smoothstep(.3,.8,p.z/hw);
+float wall=(abs(rho-Rc-splLean(p.z))-w)/sqrt(1.+sl*sl);wall=max(wall,p.z-hw);wall=max(wall,-.8-p.z);
+float Rr=Rc+splLean(hw),rim=length(vec2(rho-Rr,p.z-hw))-.13;dc=smin(wall,rim,.16);
+float seg=6.28319/13.,id=floor(an/seg),r1=hash(vec2(id,3.)),r2=hash(vec2(id,8.)),ac=(id+.5+(r1-.5)*.5)*seg;
+vec2 ra=vec2(cos(ac),sin(ac));vec3 b0=vec3(ra*Rr,hw),lv=vec3(ra*.55,1.)*hc*(.1+.5*r2*r2)*smoothstep(.04,.16,td),pa=vec3(o,p.z)-b0;
+float u=clamp(dot(pa,lv)/max(dot(lv,lv),1e-4),0.,1.),th=length(pa-lv*u)-mix(.15,.07,u),be=length(pa-lv)-(.13+.1*r1);dc=smin(dc,smin(th,be,.1),.16);}
+vec2 J=splJet(td);if(J.x>.25){float hj=J.x,z=p.z,zs=splNear(0.,td)*15.,r=J.y+.07*sin(z*1.9+td*9.+.6)*smoothstep(.6,2.,z)+.95*exp(-max(z-zs,-.15)*1.7)*clamp((hj-.5)/4.,0.,1.);
+dj=max((rho-r)*.75,z-hj);float tip=length(vec3(o,(z-hj+.1)*.92))-(td<.6?J.y*1.5:J.y*1.15);dj=smin(dj,tip,.35);dj=max(dj,zs-.5-z);}
+return vec2(dc,dj);}
+float splD(vec3 p,vec2 c,float td){vec2 d=splD2(p,c,td);return min(d.x,d.y);}
 void main(){vec2 p=vec2(v.x*2.-1.,1.-v.y*2.);
 vec3 fw=normalize(uCT-uCP),rt=normalize(cross(uUp,fw)),up=cross(fw,rt);
 vec3 rd=normalize(fw*uF+rt*p.x+up*p.y),ro=uCP;
@@ -94,7 +139,7 @@ vec3 V=normalize(mix(vec3(0.,.33,1.),-rd,uTilt));
 vec3 col;float tHit=1e9;
 if(rd.z>-1e-4){col=sky(rd,L)+SC*pow(max(dot(rd,L),0.),600.)*6.;}
 else{float t=-ro.z/rd.z;vec2 s=(ro+rd*t).xy;float sh=shore(s);
-if(sh>=0.){t=(H(s)*15.*uTilt-ro.z)/rd.z;s=(ro+rd*t).xy;sh=shore(s);}
+if(sh>=0.){int it=uDrop.w>.5?5:1;for(int j=0;j<it;j++){t=(H(s)*15.*uTilt-ro.z)/rd.z;s=(ro+rd*t).xy;}sh=shore(s);} /* during the replay the camera is close and the crater steep: a few more steps find the surface */
 tHit=t;
 if(sh<0.){float tt=clamp(-sh/6.,0.,1.);
 vec3 sand=vec3(.86,.78,.6)*(.86+.28*fbm(s*1.3));
@@ -102,10 +147,10 @@ vec3 grass=mix(vec3(.17,.36,.13),vec3(.38,.56,.2),fbm(s*.3))*(.75+.5*noise(s*4.)
 col=mix(sand,grass,smoothstep(.3,.75,tt+(fbm(s*.45)-.5)*.6));
 if(uReed<.5){float st=smoothstep(-3.6,-.2,sh+(noise(s*.7)-.5)*1.6);vec2 gc=floor(s*.55+vec2(0.,floor(s.x*.55)*.5));vec3 stc=vec3(.6,.58,.54)*(.62+.5*hash(gc))*(.8+.3*fbm(s*2.));col=mix(col,stc,st);}
 col*=mix(.66,1.,smoothstep(0.,1.8,-sh));col*=mix(vec3(1.),vec3(1.05,.8,.62),uFin*(1.-uNight));col*=1.-.32*uNight;}
-else{float h=H(s),e=.75;float hx=H(s+vec2(e,0))-H(s-vec2(e,0)),hy=H(s+vec2(0,e))-H(s-vec2(0,e));
+else{float h=H(s),e=uDrop.w>.5&&length(s-uDrop.xy)<17.?.2:.75;float hx=H(s+vec2(e,0))-H(s-vec2(e,0)),hy=H(s+vec2(0,e))-H(s-vec2(0,e));
 vec2 a=vec2(noise(s*.8+vec2(uT*.55,0.))-.5,noise(s*.8+vec2(5.,uT*.45))-.5)*.05+(vec2(noise(s*2.6-uT*.9),noise(s*2.6+uT*.8+9.))-.5)*.02;float gust=smoothstep(.55,.85,fbm(s*.06+vec2(uT*.035,uT*.02)));a+=(vec2(noise(s*4.1+uT*2.3),noise(s*4.1-uT*2.1+3.))-.5)*.09*gust; // cat's paws: patches of wind ripple that drift across the pond
-float slope=clamp(length(vec2(hx,hy))*55.,0.,1.);vec2 cg=vec2(noise(s*5.3+vec2(uT*2.1,0.))-noise(s*5.3+vec2(uT*2.1+.37,0.)),noise(s*5.3+vec2(0.,uT*1.8))-noise(s*5.3+vec2(.37,uT*1.8)))*slope*.9; // capillary ripples riding on the wave's slopes
-vec3 n=normalize(vec3(-hx*19.-a.x*.6-cg.x,-hy*19.-a.y*.6-cg.y,1.));
+float slope=clamp(length(vec2(hx,hy))*55.,0.,1.)*(uDrop.w>.5?smoothstep(9.,18.,length(s-uDrop.xy)):1.); /* the crater and the crown are glassy smooth: no capillaries on them */vec2 cg=vec2(noise(s*5.3+vec2(uT*2.1,0.))-noise(s*5.3+vec2(uT*2.1+.37,0.)),noise(s*5.3+vec2(0.,uT*1.8))-noise(s*5.3+vec2(.37,uT*1.8)))*slope*.9; // capillary ripples riding on the wave's slopes
+float nr=uDrop.w>.5?1.-smoothstep(9.,17.,length(s-uDrop.xy)):0.;float gk=mix(19.,15./(2.*e),nr);vec3 n=normalize(vec3(-hx*gk-a.x*mix(.6,.15,nr)-cg.x,-hy*gk-a.y*mix(.6,.15,nr)-cg.y,1.));
 float dep=depthAt(s);vec2 sb=s+n.xy*(2.+11.*dep)+rd.xy/max(-rd.z,.15)*dep*3.*uTilt;if(shore(sb)<.3)sb=s;
 vec3 bt=vec3(.86,.78,.6)*(.8+.32*fbm(sb*.8));
 bt*=.92+.08*sin(sb.x*1.5+sin(sb.y*.45)*2.+fbm(sb*.3)*6.);
@@ -114,8 +159,8 @@ float lap=H(s+vec2(1,0))+H(s-vec2(1,0))+H(s+vec2(0,1))+H(s-vec2(0,1))-4.*h;
 float ca=caus(sb*.36,uT*.65)*(1.15-.75*dep)+max(-lap,0.)*10.;
 bt*=(.74+ca)*mix(vec3(1.),vec3(1.1,.85,.6),uFin);
 vec3 tr=exp(-dep*dep*vec3(4.4,1.75,1.05));
-col=bt*tr+mix(vec3(.01,.16,.28),vec3(.05,.1,.2),uFin)*(1.-tr);col=mix(col,vec3(0.,.02,.07),smoothstep(1.03,1.85,dep)*.82);col*=1.+clamp(h*6.5,-.4,.7);
-col+=mix(vec3(.85,.95,1.),vec3(1.,.85,.6),uFin)*smoothstep(.02,.09,h)*.32;
+col=bt*tr+mix(vec3(.01,.16,.28),vec3(.05,.1,.2),uFin)*(1.-tr);col=mix(col,vec3(0.,.02,.07),smoothstep(1.03,1.85,dep)*.82);col*=1.+clamp(h*6.5,-.4,.7)*(1.-.6*nr);
+col+=mix(vec3(.85,.95,1.),vec3(1.,.85,.6),uFin)*smoothstep(.02,.09,h)*.32*(1.-.7*nr);
 vec2 so=-normalize(L.xy)*(.6+uFin*1.4);
 col*=mix(.6,1.,smoothstep(-.3,1.5,wallD(s-so*2.5)));
 for(int i=0;i<3;i++){float ds=length(s-uRock[i].xy-so*uRock[i].z);col*=mix(.6,1.,smoothstep(uRock[i].z*.9,uRock[i].z*1.2,ds));}
@@ -125,9 +170,11 @@ vec2 dl=normalize(uCP.xy-uB[i].xy+1e-3),q=s-uB[i].xy;float al=dot(q,dl),ac=dot(q
 float gl=smoothstep(.55,1.,.5+.5*sin(al*2.1-uT*3.1+n.x*26.+float(i)))*.8+.2;
 col+=vec3(1.,.62,.22)*uFin*uTilt*uB[i].w*gl*exp(-ac*ac/(wd*wd))*smoothstep(uNeed+.4,uNeed+2.5,al)*exp(-al/26.)*(.55+.45*uNight);}
 float F=.03+.97*pow(1.-max(dot(n,V),0.),5.);
-vec3 R=reflect(-V,n);R.z=abs(R.z);
-col=mix(col,sky(R,L),clamp(F*1.3,0.,.92));
-float sd=max(dot(R,L),0.);col+=SC*(pow(sd,300.)*3.2+pow(sd,40.)*.25*uFin);
+vec3 R=reflect(-V,n);float dn=smoothstep(.0,-.25,R.z)*nr;R.z=abs(R.z);vec3 rf=mix(sky(R,L),col*.8,dn); // inside the crater a ray that bounces downward meets the far wall, not the sky
+if(nr>.5&&uDrop.z>0.&&uDrop.z<1.){float t=.25,hit=0.;vec3 q0=vec3(s,h*15.*uTilt);for(int i=0;i<24;i++){vec3 q=q0+R*t;if(q.z>8.||t>12.)break;float d=splD(q,uDrop.xy,uDrop.z);if(d<.03){hit=1.;break;}t+=max(d,.05);}
+if(hit>.5)rf=mix(rf,mix(col,sky(normalize(vec3(-R.xy,.5)),L),.45)*.8,.85);} // the jet and the crown mirrored in the water
+col=mix(col,rf,clamp(F*mix(1.3,1.,nr),0.,.92));
+float sd=max(dot(R,L),0.);col+=SC*(pow(sd,300.)*3.2*(1.-.45*nr)+pow(sd,40.)*.25*uFin)*(1.-dn);
 float fo=smoothstep(1.7,0.,sh+(noise(s*1.6+uT*.35)-.5)*1.5+sin(uT*1.4+s.x*.3+s.y*.2)*.3);col=mix(col,vec3(.96,.98,.99)*mix(vec3(1.),vec3(1.,.85,.7),uFin),fo*.6);
 vec3 TN=mix(vec3(1.),vec3(1.08,.84,.66),uFin*.7);
 for(int i=0;i<2;i++){float dw=length(s-uWeed[i].xy)-uWeed[i].z+1.+(fbm(s*.45+float(i)*7.)-.5)*4.5;
@@ -186,19 +233,28 @@ col=base*(.3+.9*max(dot(n,L),0.))*mix(vec3(1.),vec3(1.15,.8,.55),uFin)+SC*pow(ma
 if(rd.z<-1e-4){for(int k=0;k<6;k++){float zz=2.5-float(k)*.5,tk=(zz-ro.z)/rd.z;if(tk>tHit)break;vec2 s=(ro+rd*tk).xy;if(wallD(s)<0.&&shore(s)>-3.){
 vec2 gc=floor(vec2(s.x*.4+floor(s.y*.7)*.5,s.y*.7));vec3 base=vec3(.6,.58,.54)*(.7+.35*hash(gc))*(.82+.3*fbm(s*1.9));
 col=base*(k==0?.72+.4*max(L.z,0.):.5)*mix(vec3(1.),vec3(1.15,.8,.55),uFin);tHit=tk;break;}}}
-// slow-motion impact of the replay drop: the falling drop, a crown of droplets thrown out and up,
-// the Worthington jet that rises as the crater closes, and the drop that pinches off its tip and falls back.
-// Gravity here is 30 units/s^2 of impact time; the jet peaks at 0.53 s and the pinched drop lands at 1.33 s.
+// slow-motion impact of the replay drop, after high-speed films and photographs: the drop falls; the crater throws up a thin clear crown
+// whose rim draws out threads and sheds droplets (the Rayleigh-Plateau break-up); the crown sinks back; the crater closes into
+// a Worthington jet, a beaded column that pinches a drop off its tip, which rises, falls and lands.
+// Gravity here is 30 units/s^2 of impact time; the jet peaks near 0.58 s and the pinched drop lands at 1.33 s.
 if(uDrop.w>.5){vec2 c=uDrop.xy;float td=uDrop.z,hw=H(c)*15.*uTilt,th;vec3 nn;
-if(td<0.){vec3 pc=vec3(c,max(hw,0.)-td*26.+.9);th=sph(ro,rd,pc,1.25);if(th>0.&&th<tHit){tHit=th;col=wball(normalize(ro+rd*th-pc),rd,L);}}
-else{for(int k=0;k<16;k++){float fk=float(k),a=fk*.3927+hash(vec2(fk,3.))*.25,vh=6.+5.*hash(vec2(fk,7.)),vz=8.+6.*hash(vec2(fk,11.));
-float z=vz*td-15.*td*td;if(z<-.4)continue;float rr=.36+.26*hash(vec2(fk,5.));vec3 pc=vec3(c+vec2(cos(a),sin(a))*(1.6+vh*td),z+rr*.5);
-th=sph(ro,rd,pc,rr);if(th>0.&&th<tHit){tHit=th;col=wball(normalize(ro+rd*th-pc),rd,L);}}
-float tj=td-.18;if(tj>0.&&tj<.7){float hj=6.8*sin(3.14159*tj/.7),rj=.5+.42*(1.-tj/.7),zb=min(hw,0.)-1.;
-if(hj>.3){th=cylV(ro,rd,c,rj,zb,hj,nn);if(th>0.&&th<tHit){tHit=th;col=wball(nn,rd,L);}
-for(int m=1;m<4;m++){float fm=float(m);th=cylV(ro,rd,c,rj*(1.+fm*.45),zb,hj*(.42-fm*.11),nn);if(th>0.&&th<tHit){tHit=th;col=wball(nn,rd,L);}}
-if(tj<.35){vec3 pc=vec3(c,hj);th=sph(ro,rd,pc,rj*1.5);if(th>0.&&th<tHit){tHit=th;col=wball(normalize(ro+rd*th-pc),rd,L);}}}}
-float tp=td-.53;if(tp>0.){float z=7.4+3.*tp-15.*tp*tp;if(z>-.6){vec3 pc=vec3(c,z);th=sph(ro,rd,pc,1.);if(th>0.&&th<tHit){tHit=th;col=wball(normalize(ro+rd*th-pc),rd,L);}}}}}
+if(td<0.){vec3 pc=vec3(c,max(hw,0.)-td*26.+.9);th=ellI(ro,rd,pc,vec3(0.,0.,1.),.92,1.,nn);if(th>0.&&th<tHit){tHit=th;col=wglass(nn,rd,L,col);}}
+else{vec3 bg=col;
+float Rb=max(splRc(td)+splLean(splCrownH(td))+1.6,2.2),ztop=max(splCrownH(td)*1.7,splJet(td).x+1.)+.5;vec2 oc=ro.xy-c;float a2=dot(rd.xy,rd.xy),b2=dot(oc,rd.xy),dd=b2*b2-a2*(dot(oc,oc)-Rb*Rb);
+if(td<1.&&dd>0.&&a2>1e-6){float t=max((-b2-sqrt(dd))/a2,0.),t1=min((-b2+sqrt(dd))/a2,tHit);vec3 tr=vec3(1.),add=vec3(0.);
+for(int i=0;i<110;i++){if(t>t1)break;vec3 q=ro+rd*t;if(q.z>ztop){if(rd.z>=0.)break;t+=max((ztop-q.z)/rd.z,.02);continue;}vec2 d2=splD2(q,c,td);float d=min(d2.x,d2.y);
+if(d<.012){vec2 e=vec2(.025,0.);vec3 n=normalize(vec3(splD(q+e.xyy,c,td)-splD(q-e.xyy,c,td),splD(q+e.yxy,c,td)-splD(q-e.yxy,c,td),splD(q+e.yyx,c,td)-splD(q-e.yyx,c,td)));
+if(d2.y<d2.x){add+=tr*mix(bg,wglass(n,rd,L,bg),smoothstep(-.1,1.1,q.z-splNear(0.,td)*15.));tr=vec3(0.);tHit=t;break;}
+float nv=clamp(dot(n,-rd),0.,1.),F=.03+.97*pow(1.-nv,4.);vec3 R=reflect(rd,n);R.z=abs(R.z)+.02;R=normalize(R);
+vec3 sk=sky(R,L);add+=tr*(mix(sk,vec3(dot(sk,vec3(.3,.59,.11))),.35)*F*.75+sunCol()*pow(max(dot(R,L),0.),180.)*2.4);tr*=(1.-F*.75)*mix(vec3(.5,.62,.66),vec3(.93,.97,.98),smoothstep(0.,.6,nv));
+for(int j=0;j<10;j++){t+=.06;if(splD2(ro+rd*t,c,td).x>.03)break;}continue;}
+t+=max(d*.85,.012);}
+col=col*tr+add;}
+for(int k=0;k<24;k++){float fk=float(k),a=fk*.2618+hash(vec2(fk,3.))*.25,t0=.07+.2*hash(vec2(fk,9.)),tt=td-t0;if(tt<0.)continue;
+vec2 dir=vec2(cos(a),sin(a));float h0=splCrownH(t0),R0=splRc(t0)+splLean(h0)+.2*h0,z0=h0*1.3,vh=2.6+3.6*hash(vec2(fk,7.)),vz=4.+5.*hash(vec2(fk,11.)),z=z0+vz*tt-15.*tt*tt;if(z<-.3)continue;
+vec3 pc=vec3(c+dir*(R0+vh*tt),z),vel=normalize(vec3(dir*vh,vz-30.*tt));float rr=.09+.19*pow(hash(vec2(fk,5.)),2.),st=1.+.9*exp(-tt*9.);
+th=ellI(ro,rd,pc,vel,st,rr,nn);if(th>0.&&th<tHit){tHit=th;col=wglass(nn,rd,L,bg);}}
+float tp=td-.6;if(tp>0.){float z=6.9+1.9*tp-15.*tp*tp;if(z>-.6){th=ellI(ro,rd,vec3(c,z),vec3(0.,0.,1.),1.+.3*sin(tp*22.)*exp(-tp*4.),.58,nn);if(th>0.&&th<tHit){tHit=th;col=wglass(nn,rd,L,bg);}}}}}
 // a fish leaping at dusk: a ballistic arc out of the water and back, its body pitched along the arc, silver on the back and white below
 if(uLeap.w>.5){float sl=uLeap.z,hz=4.*8.*sl*(1.-sl),dz=4.*8.*(1.-2.*sl)/16.,pt=atan(dz,1.);vec2 c=uLeap.xy+uLeapD*16.*sl;vec3 ax=normalize(vec3(uLeapD*cos(pt),sin(pt)));
 for(int k=0;k<6;k++){float fk=float(k),off=(fk-2.2)*.62,rr=fk==5.?.34:.45+.72*sin(3.14159*(fk+.6)/5.6);vec3 pc=vec3(c,hz+.4)+ax*off*2.4;if(k==5)pc-=ax*.45;float th=sph(ro,rd,pc,rr);

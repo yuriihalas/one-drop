@@ -90,13 +90,88 @@ const LEVELS = [
     wind: [0.3, 0], draft: 0.9, rects: [[48, 0, 52, 95, 0], [48, 44, 52, 52, 1], [10, 0, 22, 95, 4]], wild: [16, 0, 22, 95], ash: [0, 0, 15, 95], blobs: [[64, 22, 7, 4], [64, 74, 7, 4]], fires: [], huts: [[80, 22], [80, 74], [86, 48]], best: [46, 48] }];
 // ---- drawing: the ground is painted once per level, fire, smoke and embers every frame
 const off = document.createElement('canvas'); off.width = off.height = G; const og = off.getContext('2d'), img = og.createImageData(G, G);
-let ground = null, groundKey = '', smoke = [], motes = [], rise = [], lastNow = 0, night = 0, whirl = null, hares = [];
-// one soft puff of smoke, drawn once and stamped many times
-const puff = document.createElement('canvas'); puff.width = puff.height = 64; { const pg = puff.getContext('2d'), gr = pg.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(78,72,68,.55)'); gr.addColorStop(0.5, 'rgba(70,66,62,.28)'); gr.addColorStop(1, 'rgba(60,58,56,0)'); pg.fillStyle = gr; pg.fillRect(0, 0, 64, 64); }
+let flc = null, ground = null, groundKey = '', smoke = [], motes = [], rise = [], lastNow = 0, night = 0, whirl = null, hares = [], birds = [];
+// soft puffs of smoke, drawn once and stamped many times
+const puffs = [0, 1, 2, 3].map(v => { const c = document.createElement('canvas'); c.width = c.height = 64; const pg = c.getContext('2d'); let sd = 17 + v * 31; const rr = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 13; k++) { const a = rr() * 6.283, d = rr() * 15, x = 32 + Math.cos(a) * d, y = 32 + Math.sin(a) * d, r = 7 + rr() * 11, gr = pg.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(' + (70 + rr() * 20 | 0) + ',66,62,.24)'); gr.addColorStop(1, 'rgba(60,58,56,0)'); pg.fillStyle = gr; pg.fillRect(0, 0, 64, 64); } return c; }); /* ragged, not round: smoke is a tangle of eddies */
 // a tongue of flame: a teardrop from its base (x, y) to its tip, bent by the wind
-function tongue(g, x, y, tx, ty, w, col) { const nx = -(ty - y), ny = tx - x, l = Math.hypot(nx, ny) || 1, ox = nx / l * w, oy = ny / l * w; g.fillStyle = col; g.beginPath(); g.moveTo(x + ox, y + oy);
-  g.bezierCurveTo(x + ox * 1.2 + (tx - x) * 0.4, y + oy * 1.2 + (ty - y) * 0.4, tx + ox * 0.25, ty + oy * 0.25, tx, ty); g.bezierCurveTo(tx - ox * 0.25, ty - oy * 0.25, x - ox * 1.2 + (tx - x) * 0.4, y - oy * 1.2 + (ty - y) * 0.4, x - ox, y - oy);
-  g.quadraticCurveTo(x - (tx - x) * 0.35, y - (ty - y) * 0.35, x + ox, y + oy); g.fill(); }
+function tongue(g, x, y, tx, ty, w, col, bend = 0) { const nx = -(ty - y), ny = tx - x, l = Math.hypot(nx, ny) || 1, ux = nx / l, uy = ny / l, ox = ux * w, oy = uy * w, bx = ux * bend, by = uy * bend; g.fillStyle = col; g.beginPath(); g.moveTo(x + ox, y + oy);
+  /* the spine bends sideways by `bend` at mid-height and back at the tip: a lick, not a drop */
+  g.bezierCurveTo(x + ox * 1.1 + (tx - x) * 0.35 + bx, y + oy * 1.1 + (ty - y) * 0.35 + by, tx + ox * 0.15 - bx * 0.6, ty + oy * 0.15 - by * 0.6, tx, ty); g.bezierCurveTo(tx - ox * 0.15 - bx * 0.6, ty - oy * 0.15 - by * 0.6, x - ox * 1.1 + (tx - x) * 0.35 + bx, y - oy * 1.1 + (ty - y) * 0.35 + by, x - ox, y - oy);
+  g.quadraticCurveTo(x - (tx - x) * 0.12, y - (ty - y) * 0.12, x + ox, y + oy); g.fill(); }
+// the look of fire: a shader over the painted ground, after photographs of grass fires, forest fires and fire whirls. It reads
+// two small textures: the board (flame, char, ember) and a coarse field of smoke that the wind carries, and draws charred ground
+// with glowing veins, a ragged line of flames that stand up and lean with the wind, their light on the land, and the smoke above.
+const FS = 48, FXF = new Float32Array(G * G), FXC = new Float32Array(G * G), FXE = new Float32Array(G * G), FXB = new Uint8Array(G * G * 4), SMB = new Uint8Array(FS * FS * 4), SVX = new Float32Array(FS * FS), SVY = new Float32Array(FS * FS);
+let SMD = new Float32Array(FS * FS), SMT = new Float32Array(FS * FS), fx, fxInit = true;
+function fxMake() { const c = document.createElement('canvas'), gl = c.getContext && c.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false }); if (!gl) return null;
+  const vs = `#version 300 es
+in vec2 a;out vec2 v;void main(){v=a;gl_Position=vec4(a,0.,1.);}`, fsrc = `#version 300 es
+precision highp float;in vec2 v;out vec4 o;uniform sampler2D uS,uM;uniform vec4 uV,uW;uniform float uT,uMode,uNight;uniform vec2 uWind;const float G=96.;
+float hash(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float a=.5,r=0.;for(int i=0;i<4;i++){r+=a*noise(p);p=mat2(1.6,1.2,-1.2,1.6)*p+7.3;a*=.5;}return r;}
+// cubic B-spline lookup: no squares of the grid show through
+vec4 bic(sampler2D t,vec2 p,float lod){vec2 sz=vec2(textureSize(t,int(lod))),u=p/G*sz-.5,i=floor(u),f=u-i,f2=f*f,f3=f2*f;vec2 w0=(1.-3.*f+3.*f2-f3)/6.,w1=(4.-6.*f2+3.*f3)/6.,w2=(1.+3.*f+3.*f2-3.*f3)/6.,w3=f3/6.,s0=w0+w1,s1=w2+w3,p0=(i+w1/s0-.5)/sz,p1=(i+w3/s1+1.5)/sz;
+return (textureLod(t,vec2(p0.x,p0.y),lod)*s0.x+textureLod(t,vec2(p1.x,p0.y),lod)*s1.x)*s0.y+(textureLod(t,vec2(p0.x,p1.y),lod)*s0.x+textureLod(t,vec2(p1.x,p1.y),lod)*s1.x)*s1.y;}
+vec3 heat(float I){return vec3(1.5,.3,.03)*I+vec3(.5,.55,.06)*I*I+vec3(.1,.2,.16)*I*I*I*I;} // the colours of a soot flame: dark red where it is thin, orange, then yellow in the thick of it; almost never white
+void main(){vec2 p=uV.xy+vec2(v.x*.5+.5,.5-v.y*.5)*uV.zw;vec4 m=texture(uM,p/G);vec2 w=(m.gb-.5)*1.6;
+vec2 gl3=bic(uS,p,3.).ra,gl4=bic(uS,p,4.).ra;float g3=gl3.x+gl3.y,g4=gl4.x+gl4.y;vec3 glow=vec3(1.,.42,.12)*(g3*.5+g4*1.1);
+if(uMode<.5||uMode>1.5){bool hut=uMode>1.5; // the third pass: flames out of a burning roof, over the roof
+vec2 wr=(vec2(noise(p*.9),noise(p*.9+31.))-.5)*1.5+(vec2(noise(p*2.7+5.),noise(p*2.7+47.))-.5)*.7;vec4 b=bic(uS,p+wr,0.);
+// charred ground: ragged at its edge, a scorched brown rim, streaks of stubble and flecks of pale ash
+float edge=b.g+(fbm(p*1.3)-.5)*.5,c0=smoothstep(.05,.35,texture(uS,p/G).g),ch=smoothstep(.38,.56,edge)*smoothstep(0.,.06,b.g)*c0,sc=smoothstep(.16,.42,edge)*(1.-ch)*smoothstep(0.,.06,b.g)*c0;
+float st=fbm(vec2(p.x*2.6,p.y*.9)),ash=smoothstep(.52,.72,fbm(p*.75+13.))*(.35+.65*noise(p*4.));
+vec3 cc=mix(vec3(.025,.022,.022),vec3(.1,.09,.085),st)+vec3(.2,.2,.2)*ash*.55;vec3 col=cc*ch+vec3(.2,.12,.05)*sc*.75;float al=ch*.96+sc*.75;
+// embers: glowing veins that breathe and cool
+float vn=1.-abs(2.*fbm(p*1.9+vec2(0.,uT*.05))-1.),br=.65+.35*sin(uT*2.3+noise(p*.8)*18.),em=b.b*smoothstep(.02,.4,b.g+b.r)*c0;
+vec2 gc=floor(p*2.2),gp=fract(p*2.2)-.2-.6*vec2(hash(gc+1.),hash(gc+9.));float hs=step(.7,hash(gc+5.))*smoothstep(.22,.0,length(gp))*(.5+.5*sin(uT*4.+hash(gc)*40.));float eI=em*em*(pow(vn,9.)*.75*br*smoothstep(.35,.65,noise(p*.33+uT*.03))+.03)+em*hs*.45;col+=heat(min(eI,.6))*.8;
+col+=glow*(.34+.1*noise(vec2(uT*7.,1.)))*(1.-.35*ch);if(hut){col=vec3(0.);al=0.;}
+// flames: walk down the leaning column to its foot; it burns here if the foot burns and the noise reaches this high
+vec2 ln=vec2(w.x*2.6,-1.+w.y*2.);float I=0.,jt=hash(gl_FragCoord.xy+fract(uT)*17.);
+vec2 q=vec2(p.x*.62-w.x*uT*2.2,p.y*.4+uT*2.6);float nw=noise(q*.8+3.);float n=fbm(q*1.25+vec2(nw*1.4,0.));float n2=noise(vec2(p.x*2.3,p.y*1.2+uT*6.5)+nw*3.);
+for(int k=0;k<14;k++){float h=(float(k)+jt)/14.;vec2 bs=p-ln*h*5.2+vec2((n2-.5)*1.1*h,0.);vec4 fs=texture(uS,bs/G);float f=hut?fs.a:fs.r;if(f<.02)continue;
+float cl=noise(bs*.23+vec2(uT*.35,-uT*.2))*.75+noise(bs*.7+vec2(-uT*.8,9.))*.45;f*=hut?1.25:smoothstep(.22,.85,cl)*1.5;
+I+=f*smoothstep(0.,.22,(n*.75+n2*.28)*1.15*(.45+.75*f)-h*.72-.06)*(1.45-1.05*h);}
+I*=.125;
+// a fire whirl, won fires only: a slender twisted rope of flame that stands over its own ring of fire
+if(uW.z>.001&&!hut){float am=uW.z,HT=24.*am;vec2 d=p-uW.xy;float h=clamp(-d.y/HT,0.,1.),cx=uWind.x*9.*h*h+(sin(h*7.-uT*4.)*.9+sin(h*17.-uT*9.)*.35)*h*(.6+h),r=mix(1.15,.35,h)*(1.+.35*noise(vec2(h*14.-uT*7.,2.))),x=(d.x-cx)/r;
+float tw=.62+.38*sin(x*2.4+h*30.-uT*17.),top=smoothstep(1.,.55,h+(n2-.5)*.35),bd=step(d.y,.6)*step(-d.y,HT)*am;
+I+=bd*top*smoothstep(1.15,.1,abs(x))*tw*1.15;I+=bd*top*.1*exp(-x*x*.35);
+float rd=length(d*vec2(1.,1.5)),an=atan(d.y*1.5,d.x);I+=am*exp(-rd*rd/7.)*(.25+.75*smoothstep(.35,.8,noise(vec2(an*2.2+rd*1.1-uT*5.,rd*1.4-uT*2.))))*.8;
+col+=vec3(1.,.45,.14)*am*(exp(-dot(d,d)/70.)*.4+.14*bd*exp(-x*x*.06));}
+vec3 fl=1.-exp(-heat(I)*1.5);float fa=clamp(I*1.15,0.,.9);col=col*(1.-fa)+fl*mix(1.,.95,fa);al=al*(1.-fa)+fa;
+o=vec4(col,clamp(al,0.,1.));
+}else{
+// smoke: billows that the wind carries, pale where the sky lights them, warm above the fire
+vec2 dr=uWind*9.*uT+vec2(.15,-.75)*uT;vec2 q=(p-dr)*.15;float f1=fbm(q+vec2(0.,uT*.04)),f2=fbm(q*2.1+f1*2.2-uT*.06);float bl=f1*.55+f2*.6;
+vec2 sw=(vec2(f2,f1)-.5)*7.;float D=bic(uM,p+sw,0.).r,D2=bic(uM,p+sw+vec2(-1.6,-2.2),0.).r;
+float a=smoothstep(.06,.8,D*1.35+(bl-.55)*1.5*smoothstep(0.,.35,D))*.74;
+float lit=clamp(.5+(D-D2)*1.6+(bl-.52)*1.9,0.,1.);vec3 sm=mix(vec3(.15,.155,.18),vec3(.56,.58,.63),lit)*mix(1.,.5,uNight);
+sm+=vec3(1.,.4,.12)*(g3*.45+g4*.55)*(.35+.65*(1.-lit));float a3=a*(1.-.62*smoothstep(.12,.6,bic(uS,p+vec2(0.,1.),1.).r)); /* the flames shine through the smoke right over them */o=vec4(sm*a3,a3);}
+}`;
+  const mk = (t, src) => { const sh = gl.createShader(t); gl.shaderSource(sh, src); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(sh)); return sh; };
+  const pr = gl.createProgram(); gl.attachShader(pr, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, fsrc)); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null; gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const la = gl.getAttribLocation(pr, 'a'); gl.enableVertexAttribArray(la); gl.vertexAttribPointer(la, 2, gl.FLOAT, false, 0, 0);
+  const tex = (u, n, mip) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, t); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_NEAREST : gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.uniform1i(gl.getUniformLocation(pr, u ? 'uM' : 'uS'), u); return t; };
+  tex(0, G, 1); tex(1, FS, 0); const U = {}; for (const n of ['uV', 'uW', 'uT', 'uMode', 'uNight', 'uWind']) U[n] = gl.getUniformLocation(pr, n); return { c, gl, U }; }
+// once a frame: ease the board into the flame, char and ember fields, let the wind carry the smoke, and send both to the shader
+function fxFrame(dt, whirlAt) { const k1 = fxInit ? 1 : Math.min(1, dt * 7), k2 = fxInit ? 1 : Math.min(1, dt * 4);
+  for (let i = 0; i < G * G; i++) { const s = st[i], f = fuel[i]; let F = 0, C = 0; if (s === 1) { const fr = tm[i] / BURN[f]; F = (f === FOREST ? 1 : f === STRAW ? 0.85 : 0.72) * Math.min(1, 0.12 + 1.15 * fr * fr); C = 1 - fr * 0.75; FXE[i] = 1; } else if (s === 2) { C = 1; if (fxInit) FXE[i] = 0.25; else FXE[i] *= Math.exp(-dt / (f === FOREST ? 7 : 3.2)); } else FXE[i] = 0;
+    FXF[i] += (F - FXF[i]) * k1; FXC[i] += (C - FXC[i]) * k2; const q = i * 4; FXB[q] = FXF[i] * 255; FXB[q + 1] = FXC[i] * 255; FXB[q + 2] = FXE[i] * 255; FXB[q + 3] = 0; }
+  let hb = 0; for (const h of LVF.huts || []) { if (!st[h[1] * G + h[0]]) continue; hb = 1; for (let y = -2; y <= 2; y++) for (let x = -3; x <= 3; x++) { const X = h[0] + x, Y = h[1] + y; if (X >= 0 && Y >= 0 && X < G && Y < G) { const c = Math.min(1, 1.5 - Math.hypot(x / 3, y / 2)); if (c > 0) FXB[(Y * G + X) * 4 + 3] = 255 * c; } } }
+  for (const b of LVF.fires) if (st[b[1] * G + b[0]]) { hb = 1; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { const X = b[0] + x, Y = b[1] + y; if (X >= 0 && Y >= 0 && X < G && Y < G) FXB[(Y * G + X) * 4 + 3] = x && y ? 190 : 255; } }
+  if (fxInit) SMD.fill(0); fxInit = false;
+  for (let y = 0; y < FS; y++) for (let x = 0; x < FS; x++) { const j = y * FS + x, i = (y * 2 + 1) * G + x * 2 + 1, wa = windAt(i); SVX[j] = wa[0]; SVY[j] = wa[1]; }
+  const dec = Math.exp(-dt / 2.8);
+  for (let y = 0; y < FS; y++) for (let x = 0; x < FS; x++) { const j = y * FS + x; let X = x - (SVX[j] * 11 + 0.2) * dt, Y = y - (SVY[j] * 11 - 1) * dt; X = X < 0 ? 0 : X > FS - 1.001 ? FS - 1.001 : X; Y = Y < 0 ? 0 : Y > FS - 1.001 ? FS - 1.001 : Y; const a = X | 0, b = Y | 0, u = X - a, v = Y - b, o = b * FS + a;
+    const D = (SMD[o] * (1 - u) + SMD[o + 1] * u) * (1 - v) + (SMD[o + FS] * (1 - u) + SMD[o + FS + 1] * u) * v, gi = (y * 2) * G + x * 2, src = Math.max(FXF[gi], FXF[gi + 1], FXF[gi + G], FXF[gi + G + 1]) * 2.1 + FXE[gi] * 0.16 * (st[gi] === 2 ? 1 : 0); let wh = 0; if (whirlAt) { const dx = x - whirlAt.x / 2, dy = y - whirlAt.y / 2; wh = Math.exp(-(dx * dx + dy * dy) / 5) * 0.06; } if (hb && FXB[gi * 4 + 3]) wh += (LVF.huts || []).length && SMD[j] < 0.9 ? 0.9 : 0.4; SMT[j] = Math.min(1.6, (D + (src + wh) * dt) * dec); }
+  const t = SMD; SMD = SMT; SMT = t; for (let j = 0; j < FS * FS; j++) { const q = j * 4; SMB[q] = Math.min(255, SMD[j] * 160); SMB[q + 1] = Math.max(0, Math.min(255, (SVX[j] / 1.6 + 0.5) * 255)); SMB[q + 2] = Math.max(0, Math.min(255, (SVY[j] / 1.6 + 0.5) * 255)); SMB[q + 3] = 255; }
+  const gl = fx.gl; gl.activeTexture(gl.TEXTURE0); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, G, G, 0, gl.RGBA, gl.UNSIGNED_BYTE, FXB); gl.generateMipmap(gl.TEXTURE_2D); gl.activeTexture(gl.TEXTURE1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, FS, FS, 0, gl.RGBA, gl.UNSIGNED_BYTE, SMB); fx.hut = hb; }
+// one pass over what the camera sees, drawn at about two thirds of the screen's resolution and laid over the board
+function fxPass(g, mode, now, size, K, W) { const { c, gl, U } = fx, px = Math.max(64, Math.round(size * 0.66)); if (c.width !== px) c.width = c.height = px; const m = g.getTransform ? g.getTransform() : { a: 1, e: 0, f: 0 }, z = m.a || 1;
+  gl.viewport(0, 0, px, px); gl.uniform4f(U.uV, -m.e / z / K, -m.f / z / K, size / z / K, size / z / K); gl.uniform1f(U.uT, now / 1000 % 4000); gl.uniform1f(U.uMode, mode); gl.uniform1f(U.uNight, night); gl.uniform2f(U.uWind, wx || 0, wy || 0); gl.uniform4f(U.uW, W ? W.x : 0, W ? W.y : 0, W ? W.g : 0, 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+  g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.imageSmoothingEnabled = true; g.drawImage(c, 0, 0, size, size); g.restore(); }
 function paintGround(size, K) {
   const c = document.createElement('canvas'); c.width = c.height = size; const g = c.getContext('2d'), r = rng(41 + LEVELS.indexOf(LVF) * 13);
   g.fillStyle = '#3f7a34'; g.fillRect(0, 0, size, size);
@@ -131,8 +206,10 @@ function paintGround(size, K) {
 }
 Proto({
   G, levels: LEVELS, speed: 5, slowmo: 0.3, idleText: 'Торкніться трави: туди впаде іскра.',
-  build(L) { fireBuild(L); groundKey = ''; smoke = []; rise = []; night = 0; whirl = null; hares = []; const r = rng(LEVELS.indexOf(L) * 7 + 3);
-    for (let t = 0; t < 200 && hares.length < 3; t++) { const x = 6 + r() * (G - 12), y = 6 + r() * (G - 12), i = (y | 0) * G + (x | 0); if (fuel[i] === GRASS && !st[i] && (LVF.huts || []).every(h => Math.hypot(h[0] - x, h[1] - y) > 8) && LVF.fires.every(f => Math.hypot(f[0] - x, f[1] - y) > 8)) hares.push({ x, y, a: r() * 6.283, run: 0, ph: r() * 6, gone: 0 }); } },
+  build(L) { fireBuild(L); fxInit = true; groundKey = ''; smoke = []; rise = []; night = 0; whirl = null; hares = []; birds = []; const r = rng(LEVELS.indexOf(L) * 7 + 3);
+    for (let t = 0; t < 200 && hares.length < 3; t++) { const x = 6 + r() * (G - 12), y = 6 + r() * (G - 12), i = (y | 0) * G + (x | 0); if (fuel[i] === GRASS && !st[i] && (LVF.huts || []).every(h => Math.hypot(h[0] - x, h[1] - y) > 8) && LVF.fires.every(f => Math.hypot(f[0] - x, f[1] - y) > 8) && (!LVF.wild || x > LVF.wild[2] + 24 || x < LVF.wild[0] - 24)) hares.push({ x, y, a: r() * 6.283, run: 0, ph: r() * 6, gone: 0 }); }
+    { const roost = []; for (let t = 0; t < 400 && roost.length < 2; t++) { const x = 4 + r() * (G - 8) | 0, y = 4 + r() * (G - 8) | 0; if (fuel[y * G + x] === FOREST && roost.every(q => Math.hypot(q[0] - x, q[1] - y) > 20) && L.fires.every(f => Math.hypot(f[0] - x, f[1] - y) > 10)) roost.push([x, y]); }
+      for (const q of roost) for (let k = 0; k < 5; k++) birds.push({ x: q[0] + r() * 3 - 1.5, y: q[1] + r() * 3 - 1.5, ph: r() * 6, up: 0, gone: 0 }); } },
   tap(x, y) { const f = fuel[y * G + x]; if (st[y * G + x]) { this.say('Тут уже горить або вигоріло. Торкніться трави.'); return false; } if (f === WATER || f === ROCK) { this.say('Тут іскра згасне. Торкніться трави чи лісу.'); return false; } fireSpark(x, y); this.say('Горить…'); },
   step: fireStep, verdict: fireVerdict,
   // sound: a match struck at the touch; the fire's roar grows with how much burns, crackles pop in it; a rush of air at the end
@@ -153,24 +230,32 @@ Proto({
   draw(g, K, now, size) {
     const key = size + ':' + LEVELS.indexOf(LVF); if (key !== groundKey) { ground = paintGround(size, K); groundKey = key; }
     const dt = Math.max(0, Math.min(0.05, (now - lastNow) / 1000)); lastNow = now; g.drawImage(ground, 0, 0);
-    // scorched earth and the glow of heat, at grid resolution and smoothed
+    if (fx === undefined) fx = fxMake();
+    const wOn = whirl && whirl.t < 9 ? Math.min(1, whirl.t / 1.5) * Math.max(0, Math.min(1, (9 - whirl.t) / 2)) : 0, W = wOn ? { x: whirl.x, y: whirl.y, g: wOn } : null;
+    if (fx) { fxFrame(dt, W); fxPass(g, 0, now, size, K, W); }
+    else { // no WebGL2: the plain drawing. Scorched earth and the glow of heat, at grid resolution and smoothed
     const d = img.data; for (let i = 0; i < G * G; i++) { const s = st[i], h = Math.min(1, H[i]), t = cellHash(i);
       if (s === 2) { const ash = cellHash(i + 50) < 0.16 ? 58 : 0; d[i * 4] = 26 + ash + 150 * h * t; d[i * 4 + 1] = 22 + ash + 46 * h * t; d[i * 4 + 2] = 20 + ash; d[i * 4 + 3] = 236; } // grey flecks of ash in the black
-      else if (s === 1) { const fr = Math.min(1, tm[i] / BURN[fuel[i]] * 1.6), fk = 0.75 + 0.25 * Math.sin(now / 70 + t * 50); d[i * 4] = (170 + 85 * fr) * fk; d[i * 4 + 1] = (40 + 150 * fr * t) * fk; d[i * 4 + 2] = 12 + 20 * fr; d[i * 4 + 3] = 225; } // a fresh front burns orange; the bed behind it smoulders dark red
+      else if (s === 1) { const fr = Math.min(1, tm[i] / BURN[fuel[i]] * 1.6), fk = 0.75 + 0.25 * Math.sin(now / 70 + t * 50); if (fr > 0.75) { d[i * 4] = 255 * fk; d[i * 4 + 1] = (110 + 120 * t) * fk; d[i * 4 + 2] = 28; } else { const em = cellHash(i * 7 + (now / 170 | 0)) < 0.12 + 0.4 * fr ? fk : 0; d[i * 4] = 46 + 200 * em; d[i * 4 + 1] = 22 + 70 * em; d[i * 4 + 2] = 14 + 8 * em; } d[i * 4 + 3] = 232; } // a fresh front burns orange; the bed behind it smoulders dark red
       else { d[i * 4] = 255; d[i * 4 + 1] = 150; d[i * 4 + 2] = 40; d[i * 4 + 3] = TH[fuel[i]] < 9 ? Math.min(120, h * 150) : 0; } }
     og.putImageData(img, 0, 0); g.imageSmoothingEnabled = true; g.filter = 'blur(' + (K * 0.55 * (this.zoom || 1)).toFixed(1) + 'px)'; g.drawImage(off, 0, 0, size, size); g.filter = 'none';
     // bloom: burning cells at grid size, blurred wide and added as light on the dim ground
-    for (let i = 0; i < G * G; i++) { d[i * 4] = 255; d[i * 4 + 1] = 150; d[i * 4 + 2] = 60; d[i * 4 + 3] = st[i] === 1 ? 255 : st[i] === 2 ? Math.min(90, H[i] * 220) : 0; }
-    og.putImageData(img, 0, 0); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.55 + 0.08 * Math.sin(now / 90); g.filter = 'blur(' + (K * 4 * (this.zoom || 1)).toFixed(1) + 'px)'; g.drawImage(off, 0, 0, size, size); g.restore(); g.filter = 'none';
+    for (let i = 0; i < G * G; i++) { d[i * 4] = 255; d[i * 4 + 1] = 150; d[i * 4 + 2] = 60; d[i * 4 + 3] = st[i] === 1 ? Math.round(110 + 145 * Math.min(1, tm[i] / BURN[fuel[i]] * 1.4)) : st[i] === 2 ? Math.min(90, H[i] * 220) : 0; } /* the fresh front gives most light, the smouldering bed less */
+    og.putImageData(img, 0, 0); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.46 + 0.08 * Math.sin(now / 90); g.filter = 'blur(' + (K * 4 * (this.zoom || 1)).toFixed(1) + 'px)'; g.drawImage(off, 0, 0, size, size); g.restore(); g.filter = 'none';
     // flames: tongues leaning with the wind (and up a slope, and toward a big fire), taller in the forest and while fresh
+    if (!flc || flc.width !== size) { flc = document.createElement('canvas'); flc.width = flc.height = size; } const fg = flc.getContext('2d'); fg.clearRect(0, 0, size, size); fg.globalCompositeOperation = 'lighter';
     g.save(); g.globalCompositeOperation = 'lighter';
     for (let i = 0; i < G * G; i++) { if (st[i] !== 1) continue; const x = i % G, y = (i - x) / G, f = fuel[i]; const t = cellHash(i); if (t > (f === FOREST ? 0.6 : 0.4)) continue; const fl = 0.5 + 0.5 * Math.sin(now / 55 + t * 40), fresh = tm[i] / BURN[f]; if (fresh < 0.45 && t > 0.12) continue; /* flames stand at the front; the burnt-through bed behind only smoulders */ const surge = 0.55 + 0.45 * Math.sin(y * 0.29 + now / 900) * Math.sin(y * 0.71 + 1 - now / 1300) + 0.35 * Math.sin(y * 0.21 + 2); /* gusts: along a long front some stretches flare up while others die down */ const big = (f === FOREST ? 2.3 : 1.6) * (0.55 + 0.6 * fresh) * Math.max(0.3, surge);
       const wa = windAt(i), bx = (x + 0.5) * K, by = (y + 0.6) * K, hgt = (1.6 + 1.6 * fl) * big * K, sway = Math.sin(now / 140 + t * 17) * 0.25 + (t - 0.2) * 0.6, tx = bx + (wa[0] * 2.2 + sway) * hgt * 0.5, ty = by - hgt * 0.8 + wa[1] * 2.2 * hgt * 0.5;
-      tongue(g, bx, by, tx, ty, K * 0.55 * big, 'rgba(255,70,10,.32)'); tongue(g, bx, by, bx + (tx - bx) * 0.75, by + (ty - by) * 0.75, K * 0.38 * big, 'rgba(255,150,30,.42)'); tongue(g, bx, by, bx + (tx - bx) * 0.45, by + (ty - by) * 0.45, K * 0.22 * big, 'rgba(255,235,150,.6)');
-      if (smoke.length < 380 && t * 997 % 1 < 0.035 * big) smoke.push({ x: x + 0.5, y: y + 0.5, a: 0, r: 0.8 + t, big }); }
+      const b1 = Math.sin(now / 95 + t * 23) * K * 0.55 * big, b2 = Math.sin(now / 70 + t * 13 + 1) * K * 0.4 * big; /* each layer sways on its own beat, so the flame flickers and splits */
+      tongue(fg, bx, by, tx, ty, K * 0.62 * big, 'rgba(255,62,8,.32)', b1); tongue(fg, bx, by, bx + (tx - bx) * 0.78, by + (ty - by) * 0.78, K * 0.42 * big, 'rgba(255,145,28,.44)', b2); tongue(fg, bx, by, bx + (tx - bx) * 0.42, by + (ty - by) * 0.42, K * 0.24 * big, 'rgba(255,235,160,.62)', b2 * 0.4);
+      const lp = (now / 210 + t * 7) % 1; if (lp < 0.4) { const u = 1.02 + lp * 0.7, lx = bx + (tx - bx) * u + b1 * 0.3, ly = by + (ty - by) * u, lr = K * 0.2 * big * (1 - lp * 2); if (lr > 0) { fg.fillStyle = 'rgba(255,150,50,.38)'; fg.beginPath(); fg.ellipse(lx, ly, lr * 0.7, lr * 1.3, Math.atan2(ty - by, tx - bx) + Math.PI / 2, 0, 7); fg.fill(); } } /* a lick of flame that tears off the tip and burns out above it */
+      if (smoke.length < 260 && t * 997 % 1 < 0.022 * big) smoke.push({ x: x + 0.5, y: y + 0.5, a: 0, r: 0.8 + t, big }); }
+    g.filter = 'blur(' + Math.max(1, K * 0.3).toFixed(1) + 'px)'; g.drawImage(flc, 0, 0); g.filter = 'none'; g.globalAlpha = 0.55; g.drawImage(flc, 0, 0); g.restore(); }
+    g.save(); g.globalCompositeOperation = 'lighter';
     // embers on their way, with a short arc so they read as flying
     for (const e of embers) { if (e.t < 0) continue; const u = e.t / e.n, ex = (e.x + (e.tx - e.x) * u + 0.5) * K, ey = (e.y + (e.ty - e.y) * u + 0.5 - Math.sin(u * Math.PI) * 5) * K;
-      const gr = g.createRadialGradient(ex, ey, 0, ex, ey, 1.4 * K); gr.addColorStop(0, 'rgba(255,240,170,1)'); gr.addColorStop(1, 'rgba(255,90,0,0)'); g.fillStyle = gr; g.fillRect(ex - 1.4 * K, ey - 1.4 * K, 2.8 * K, 2.8 * K); }
+      const gr = g.createRadialGradient(ex, ey, 0, ex, ey, 1.1 * K); gr.addColorStop(0, 'rgba(255,225,140,1)'); gr.addColorStop(0.16, 'rgba(255,170,60,.8)'); gr.addColorStop(0.34, 'rgba(255,90,15,.25)'); gr.addColorStop(1, 'rgba(255,70,0,0)'); g.fillStyle = gr; g.fillRect(ex - 1.1 * K, ey - 1.1 * K, 2.2 * K, 2.2 * K); }
     g.restore();
     // the downpour: darker wet ground behind its edge, slanting streaks, a soft grey front, and steam where it meets heat
     if (LVF.rain) { const re = rainEdge(); if (re >= 0) { const xe = Math.min(size, re * K); g.fillStyle = 'rgba(14,30,44,.28)'; g.fillRect(0, 0, xe, size);
@@ -178,47 +263,81 @@ Proto({
         g.strokeStyle = 'rgba(190,210,230,.35)'; g.lineWidth = Math.max(1, K * 0.1); g.beginPath(); const rr = rng(now / 60 | 0); for (let k = 0; k < 160; k++) { const x = rr() * xe, y = rr() * size; g.moveTo(x, y); g.lineTo(x + K * 0.9, y + K * 2.2); } g.stroke();
         for (let y = 0; y < G; y += 2) { const xi = Math.min(G - 1, Math.floor(re) + 1), i = y * G + xi; if (H[i] > 0.25 && smoke.length < 380 && Math.random() < 0.3) smoke.push({ x: xi, y: y + 0.5, a: 0, r: 0.6, big: 0.8, steam: 1 }); } } }
     // smoke drifts downwind, swells and thins out
-    for (const s of smoke) { s.a += dt; const wa = windAt(Math.max(0, Math.min(G - 1, s.y | 0)) * G + Math.max(0, Math.min(G - 1, s.x | 0))); s.x += (wa[0] * 16 + 0.3) * dt; s.y += (wa[1] * 16 - 1.4) * dt; const life = s.a / 3.2; if (life >= 1) continue; const rr = (s.r + life * 4.5 * s.big) * K * 1.6; g.globalAlpha = Math.sin(life * Math.PI) * 0.9; if (s.steam) { g.globalCompositeOperation = 'lighter'; g.globalAlpha *= 0.5; } g.drawImage(puff, s.x * K - rr, s.y * K - rr, rr * 2, rr * 2); g.globalCompositeOperation = 'source-over'; }
+    for (const s of smoke) { s.a += dt; const wa = windAt(Math.max(0, Math.min(G - 1, s.y | 0)) * G + Math.max(0, Math.min(G - 1, s.x | 0))); s.x += (wa[0] * 16 + 0.3) * dt; s.y += (wa[1] * 16 - 1.4) * dt; const life = s.a / 3.2; if (life >= 1) continue; const rr = (s.r + life * 4.5 * s.big) * K * 1.6; g.globalAlpha = Math.sin(life * Math.PI) * (0.35 + 0.25 * life); if (s.steam) { g.globalCompositeOperation = 'lighter'; g.globalAlpha *= 0.5; } { const pv = puffs[(s.r * 7 | 0) & 3]; g.save(); g.translate(s.x * K, s.y * K); g.rotate(s.r * 9 + s.a * 0.25); g.drawImage(pv, -rr, -rr * 0.8, rr * 2, rr * 1.6); g.restore(); } g.globalCompositeOperation = 'source-over'; }
     g.globalAlpha = 1; smoke = smoke.filter(s => s.a < 3.2);
-    // hares: they nibble in the grass, and when heat reaches them they bolt away from the nearest fire in long hops
-    for (const h of hares) { if (h.gone) continue; const i = Math.max(0, Math.min(G * G - 1, (h.y | 0) * G + (h.x | 0))); let fx = 0, fy = 0, n = 0;
-      if (H[i] > 0.03 || h.run > 0) { for (let dy = -9; dy <= 9; dy += 3) for (let dx = -9; dx <= 9; dx += 3) { const X = (h.x | 0) + dx, Y = (h.y | 0) + dy; if (X < 0 || Y < 0 || X >= G || Y >= G) continue; if (st[Y * G + X] === 1) { fx += dx; fy += dy; n++; } } }
-      if (n) { h.run = 2; h.a = Math.atan2(-fy, -fx) + Math.sin(now / 300 + h.ph) * 0.3; } h.run -= dt; const sp = h.run > 0 ? 9 : 0; h.ph += dt * (h.run > 0 ? 9 : 1.5);
-      h.x += Math.cos(h.a) * sp * dt; h.y += Math.sin(h.a) * sp * dt; if (h.x < -2 || h.y < -2 || h.x > G + 2 || h.y > G + 2) { h.gone = 1; continue; }
-      const hop = h.run > 0 ? Math.abs(Math.sin(h.ph)) : 0, x = (h.x + 0.5) * K, y = (h.y + 0.5) * K, s2 = K * 0.75; g.save(); g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x + s2 * 0.3, y + s2 * 0.4, s2 * 1.1, s2 * 0.6, h.a, 0, 7); g.fill();
-      g.translate(x, y - hop * s2 * 0.9); g.rotate(h.a); const st2 = 1 + hop * 0.35; g.fillStyle = '#8a6a4a'; g.beginPath(); g.ellipse(-s2 * 0.2 * st2, 0, s2 * 1.05 * st2, s2 * 0.62, 0, 0, 7); g.fill(); g.fillStyle = '#9b7a56'; g.beginPath(); g.ellipse(s2 * 0.75, 0, s2 * 0.48, s2 * 0.42, 0, 0, 7); g.fill();
-      g.fillStyle = '#7a5a3c'; for (const sg of [-1, 1]) { g.beginPath(); g.ellipse(s2 * (h.run > 0 ? 0.35 : 0.55), sg * s2 * 0.25, s2 * 0.62, s2 * 0.13, sg * (h.run > 0 ? 0.25 : 0.55 + 0.1 * Math.sin(now / 400 + h.ph)), 0, 7); g.fill(); }
-      g.fillStyle = '#f2ece2'; g.beginPath(); g.arc(-s2 * 1.2 * st2, 0, s2 * 0.22, 0, 7); g.fill(); g.fillStyle = '#111'; for (const sg of [-1, 1]) { g.beginPath(); g.arc(s2 * 0.95, sg * s2 * 0.2, s2 * 0.07, 0, 7); g.fill(); } g.restore(); }
+    // hares and birds. A hare grazes and now and then hops a step. It smells smoke well before the heat arrives: as soon as
+    // fire burns within fourteen cells it bolts, choosing among sixteen headings the one that leads away from the flames
+    // without running into water, stone or fire. Burnt ground is safe, since nothing is left there to burn, so a hare that
+    // reaches cold ash stops and sits up. One that the front catches is gone in a puff of smoke.
+    for (const h of hares) { if (h.gone) continue; const hx = h.x | 0, hy = h.y | 0, i = Math.max(0, Math.min(G * G - 1, hy * G + hx)); let fx = 0, fy = 0, dmin = 99;
+      for (let dy = -14; dy <= 14; dy += 2) for (let dx = -14; dx <= 14; dx += 2) { const X = hx + dx, Y = hy + dy; if (X < 0 || Y < 0 || X >= G || Y >= G || st[Y * G + X] !== 1) continue; const d = Math.hypot(dx, dy) + 0.5; if (d < dmin) dmin = d; fx += dx / (d * d * d); fy += dy / (d * d * d); }
+      if (st[i] === 1) { h.gone = 1; for (let k = 0; k < 3; k++) smoke.push({ x: h.x + (Math.random() - 0.5), y: h.y + (Math.random() - 0.5), a: 0, r: 0.5, big: 0.6 }); continue; } // caught by the front
+      const safe = st[i] === 2 && H[i] < 0.05;
+      if (dmin < 14 && !safe) { h.run = 1.2; const away = Math.atan2(-fy, -fx); let best = h.a, bs = -1e9;
+        for (let k = 0; k < 16; k++) { const a = k * Math.PI / 8; let sc = Math.cos(a - away) * 3 + Math.cos(a - h.a) * 0.8, ok = true;
+          for (let s2 = 2; s2 <= 8; s2 += 2) { const X = Math.round(h.x + Math.cos(a) * s2), Y = Math.round(h.y + Math.sin(a) * s2); if (X < 0 || Y < 0 || X >= G || Y >= G) { sc += 1.5; break; } const j = Y * G + X;
+            if (fuel[j] === WATER || fuel[j] === ROCK) { ok = false; break; } if (st[j] === 1) { sc -= 6; break; } if (st[j] === 2 && H[j] < 0.05) { sc += 2.5; break; } }
+          if (ok && sc > bs) { bs = sc; best = a; } }
+        h.a = best + Math.sin(now / 260 + h.ph) * 0.15; }
+      else if (safe) h.run = Math.min(h.run, 0);
+      else if (h.run <= 0 && Math.random() < dt * 0.25) { h.a += (Math.random() - 0.5) * 2.5; h.run = 0.28; h.lazy = 1; } // a lazy hop while grazing
+      h.run -= dt; if (h.run <= 0) h.lazy = 0; const sp = h.run > 0 ? (h.lazy ? 3.5 : 11) : 0; h.ph += dt * (h.run > 0 ? (h.lazy ? 6 : 10) : 1.5);
+      const nx = h.x + Math.cos(h.a) * sp * dt, ny = h.y + Math.sin(h.a) * sp * dt, j = Math.max(0, Math.min(G * G - 1, (ny | 0) * G + (nx | 0)));
+      if (fuel[j] !== WATER && fuel[j] !== ROCK) { h.x = nx; h.y = ny; } else if (h.lazy) h.run = 0;
+      if (h.x < -2 || h.y < -2 || h.x > G + 2 || h.y > G + 2) { h.gone = 1; continue; }
+      const sit = safe && dmin < 30, hop = h.run > 0 ? Math.abs(Math.sin(h.ph)) : 0, x = (h.x + 0.5) * K, y = (h.y + 0.5) * K, s2 = K * 0.75; g.save(); g.fillStyle = 'rgba(0,0,0,.25)'; g.beginPath(); g.ellipse(x + s2 * 0.3, y + s2 * 0.4, s2 * 1.1, s2 * 0.6, h.a, 0, 7); g.fill();
+      g.translate(x, y - hop * s2 * 0.9); g.rotate(h.a); const st2 = 1 + hop * 0.35, sq = sit ? 0.8 : 1; g.fillStyle = '#8a6a4a'; g.beginPath(); g.ellipse(-s2 * 0.2 * st2, 0, s2 * 1.05 * st2 * sq, s2 * 0.62, 0, 0, 7); g.fill(); g.fillStyle = '#9b7a56'; g.beginPath(); g.ellipse(s2 * 0.75 * sq, 0, s2 * 0.48, s2 * 0.42, 0, 0, 7); g.fill();
+      g.fillStyle = '#7a5a3c'; for (const sg of [-1, 1]) { g.beginPath(); g.ellipse(s2 * (h.run > 0 && !h.lazy ? 0.35 : sit ? 0.9 : 0.55), sg * s2 * (sit ? 0.16 : 0.25), s2 * 0.62, s2 * 0.13, sg * (h.run > 0 && !h.lazy ? 0.25 : sit ? 0.08 : 0.55 + 0.1 * Math.sin(now / 400 + h.ph)), 0, 7); g.fill(); }
+      g.fillStyle = '#f2ece2'; g.beginPath(); g.arc(-s2 * 1.2 * st2 * sq, 0, s2 * 0.22, 0, 7); g.fill(); g.fillStyle = '#111'; for (const sg of [-1, 1]) { g.beginPath(); g.arc(s2 * 0.95 * sq, sg * s2 * 0.2, s2 * 0.07, 0, 7); g.fill(); } g.restore(); }
+    // birds roost in the woods and lift off as a flock when smoke reaches their trees, flying away from the fire and off the board
+    for (const b of birds) { if (b.gone) continue; const bi = (b.y | 0) * G + (b.x | 0);
+      if (!b.up) { let near = 0; for (let dy = -10; dy <= 10; dy += 2) for (let dx = -10; dx <= 10; dx += 2) { const X = (b.x | 0) + dx, Y = (b.y | 0) + dy; if (X >= 0 && Y >= 0 && X < G && Y < G && st[Y * G + X] === 1) { near = 1; b.fx = (b.fx || 0) - dx; b.fy = (b.fy || 0) - dy; } }
+        if (near || st[bi] === 1) { b.up = 1; b.a = Math.atan2(b.fy || 1, b.fx || 0); b.t = 0; } else continue; }
+      b.t += dt; const sp = 7 + Math.min(b.t, 1) * 12; b.a += Math.sin(now / 700 + b.ph) * 0.4 * dt; b.x += Math.cos(b.a) * sp * dt; b.y += Math.sin(b.a) * sp * dt; if (b.x < -4 || b.y < -4 || b.x > G + 4 || b.y > G + 4) { b.gone = 1; continue; }
+      const lift = Math.min(b.t * 1.5, 1), x = (b.x + 0.5) * K, y = (b.y + 0.5) * K - lift * K * 2.5, w = K * (0.55 + 0.35 * lift), f = Math.sin(now / 55 + b.ph * 7);
+      g.save(); g.fillStyle = 'rgba(0,0,0,' + 0.2 * (1 - lift * 0.6) + ')'; g.beginPath(); g.ellipse((b.x + 0.5) * K + lift * K, (b.y + 0.5) * K + lift * K * 0.5, w * 0.5, w * 0.25, 0, 0, 7); g.fill();
+      g.translate(x, y); g.rotate(b.a + Math.PI / 2); g.strokeStyle = '#1c1714'; g.lineWidth = Math.max(1, K * 0.22); g.lineCap = 'round'; g.beginPath(); g.moveTo(-w, -f * w * 0.45); g.quadraticCurveTo(-w * 0.4, w * 0.25, 0, 0); g.quadraticCurveTo(w * 0.4, w * 0.25, w, -f * w * 0.45); g.stroke(); g.restore(); }
+    if (fx) fxPass(g, 1, now, size, K, null);
     // the smoke is lit from below by the fire: the glow again, wide and faint, over the smoke
-    if (burning) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.16; g.imageSmoothingEnabled = true; g.drawImage(off, -K, -K, size + 2 * K, size + 2 * K); g.restore(); } // no filter: the 96-cell image stretched over the board is already soft
+    else if (burning) { g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.16; g.imageSmoothingEnabled = true; g.drawImage(off, -K, -K, size + 2 * K, size + 2 * K); g.restore(); } // no filter: the 96-cell image stretched over the board is already soft
     // the finale: night settles, and sparks keep rising off the burnt ground into the dark
     if (this.state === 'win') { night = Math.min(1, night + dt * 0.4); g.fillStyle = 'rgba(4,8,22,' + 0.38 * night + ')'; g.fillRect(0, 0, size, size);
       if (!this.wc || this.wcL !== LVF) { this.wcL = LVF; this.wc = []; for (let i = 0; i < G * G; i++) if (fuel[i] === WATER) this.wc.push(i); } // moonlight glints on the water at night
       if (this.wc.length) { g.save(); g.globalCompositeOperation = 'lighter'; for (let k = 0; k < 40; k++) { const t = now / 900 + k * 0.37, ph = t % 1, i = this.wc[Math.floor(cellHash(k * 977 + Math.floor(t) * 131) * this.wc.length)], x = (i % G + 0.5) * K, y = ((i / G | 0) + 0.5) * K, a = Math.sin(ph * Math.PI) * night;
         g.fillStyle = 'rgba(220,230,255,' + 0.7 * a + ')'; g.fillRect(x - K * 0.6, y - K * 0.06, K * 1.2, Math.max(1, K * 0.12)); } g.restore(); }
-      for (let k = 0; k < 16; k++) { const i = (Math.random() * G * G) | 0; if (st[i] === 2 || st[i] === 1) rise.push({ x: i % G + Math.random(), y: (i / G | 0) + Math.random(), a: 0, n: 1.5 + Math.random() * 2.5, s: Math.random() }); }
+      for (let k = 0; k < 9; k++) { const i = (Math.random() * G * G) | 0; if (st[i] === 1 || (st[i] === 2 && H[i] > 0.02)) rise.push({ x: i % G + Math.random(), y: (i / G | 0) + Math.random(), a: 0, n: 1.5 + Math.random() * 2.5, s: Math.random() }); }
       for (const b of LVF.fires) if (Math.random() < 0.5) rise.push({ x: b[0] + 0.5 + (Math.random() - 0.5) * 2, y: b[1], a: 0, n: 2 + Math.random() * 2, s: Math.random() }); }
     if (rise.length) { g.save(); g.globalCompositeOperation = 'lighter'; for (const p of rise) { p.a += dt; const l = p.a / p.n; if (l >= 1) continue; const wa = windAt(Math.max(0, Math.min(G - 1, p.y | 0)) * G + Math.max(0, Math.min(G - 1, p.x | 0))); p.x += (wa[0] * 10 + Math.sin(p.a * 3 + p.s * 9) * 0.6) * dt; p.y -= (2.2 + p.s * 2) * dt;
-      const fl = 0.6 + 0.4 * Math.sin(p.a * 20 + p.s * 30), rr = K * (0.3 + 0.3 * p.s); g.fillStyle = 'rgba(255,' + (150 + 90 * (1 - l) | 0) + ',' + (60 * (1 - l) | 0) + ',' + (1 - l) * fl + ')'; g.beginPath(); g.arc(p.x * K, p.y * K, rr, 0, 7); g.fill(); }
+      const fl = 0.5 + 0.5 * Math.sin(p.a * 20 + p.s * 30), rr = K * (0.035 + 0.05 * p.s); g.strokeStyle = 'rgba(255,' + (150 + 90 * (1 - l) | 0) + ',' + (60 * (1 - l) | 0) + ',' + (1 - l) * fl + ')'; g.lineWidth = rr * 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(p.x * K, p.y * K); g.lineTo((p.x - wa[0] * 1.6 - Math.cos(p.a * 3 + p.s * 9) * 0.12) * K, (p.y + 0.3 + 0.3 * p.s) * K); g.stroke(); } /* a spark is tiny; what the eye sees is its short streak */
       g.restore(); rise = rise.filter(p => p.a < p.n); if (rise.length > 700) rise.splice(0, rise.length - 700); }
     // the fire whirl: when the fire is won, the hot column over the biggest burn starts to turn. Air drawn in toward the
     // axis keeps its angular momentum, so a spark spins faster the closer it gets (omega ~ 1/r^2) while it rises;
     // seen from above, a rising spark comes nearer the eye and the column leans downwind.
     if (this.state === 'win' && !whirl) { // over the densest burn: the 8x8 block with the most fire in it, weighting what still burns
       const B = 8, nb = G / B, cnt = new Float32Array(nb * nb); for (let i = 0; i < G * G; i++) if (st[i]) cnt[((i / G | 0) / B | 0) * nb + ((i % G) / B | 0)] += st[i] === 1 ? 3 : 1;
-      let best = -1, bv = 0; for (let c = 0; c < nb * nb; c++) { const x = c % nb, y = c / nb | 0; let v = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < nb && Y < nb) v += cnt[Y * nb + X] * (dx || dy ? 0.5 : 1); } if (v > bv) { bv = v; best = c; } }
+      let best = -1, bv = 0; for (let c = 0; c < nb * nb; c++) { const x = c % nb, y = c / nb | 0; let v = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const X = x + dx, Y = y + dy; if (X >= 0 && Y >= 0 && X < nb && Y < nb) v += cnt[Y * nb + X] * (dx || dy ? 0.5 : 1); } if (y < 3) v *= 0.3; /* leave it room to stand up in the frame */ if (v > bv) { bv = v; best = c; } }
       whirl = best >= 0 && !LVF.rain ? { x: (best % nb + 0.5) * B, y: ((best / nb | 0) + 0.5) * B, t: 0, ps: [] } : { t: 99, ps: [] }; }
     if (whirl && whirl.t < 9) { const w = whirl; w.t += dt; const grow = Math.min(1, w.t / 1.5) * Math.max(0, Math.min(1, (9 - w.t) / 2)), lx = (wx || 0) * 30, ly = (wy || 0) * 30;
-      if (w.t < 7) for (let k = 0; k < 7; k++) w.ps.push({ r: 4 + Math.random() * 7, a: Math.random() * 6.283, z: 0, s: Math.random() });
-      g.save(); // the smoke of the column, wound into two arms
-      for (let k = 0; k < 26; k++) { const f = k / 26, a = w.t * 2.2 - f * 9 + (k % 2) * Math.PI, rr = (1 + 7 * f) * K, px = (w.x + lx * (1 - f)) * K + Math.cos(a) * rr, py = (w.y + ly * (1 - f)) * K + Math.sin(a) * rr, pr = (1.6 + 2.6 * f) * K;
-        g.globalAlpha = 0.32 * grow * (1 - f * 0.6); g.drawImage(puff, px - pr, py - pr, pr * 2, pr * 2); }
+      if (w.t < 7) { w.acc = (w.acc || 0) + dt * 40; while (w.acc >= 1) { w.acc--; w.ps.push({ r: 4 + Math.random() * 7, a: Math.random() * 6.283, z: 0, s: Math.random() }); } } /* about forty sparks a second, whatever the frame rate */
+      if (fx) { g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; // the shader draws the rope of flame; sparks spiral in over the ground and climb round it
+        for (const p of w.ps) { p.z += dt * (0.2 + 0.16 * p.s); if (p.z >= 1) continue; const rt = 1.1 + 2.2 * p.z * p.s; p.r += (rt - p.r) * Math.min(1, dt * 1.8); p.a += dt * Math.min(9, 30 / (p.r * p.r) + 1.5); const h = 25 * grow * p.z * p.z, lx2 = (wx || 0) * 9 * p.z * p.z * p.z; const at = a => [(w.x + lx2 + Math.cos(a) * p.r) * K, (w.y - h + Math.sin(a) * p.r * 0.4) * K], q0 = at(p.a - 0.16), q1 = at(p.a), al = grow * Math.min(1, p.z * 8) * Math.min(1, (1 - p.z) * 3) * (0.55 + 0.45 * Math.sin(p.a)); g.strokeStyle = 'rgba(255,' + (200 - 90 * p.z | 0) + ',' + (110 - 80 * p.z | 0) + ',' + 0.9 * al + ')'; g.lineWidth = Math.max(0.7, K * (0.06 + 0.07 * p.s)); g.beginPath(); g.moveTo(q0[0], q0[1]); g.lineTo(q1[0], q1[1]); g.stroke(); } }
+      else {
+      g.save(); // the smoke column rises and leans downwind, so from above its top drifts off the core instead of hiding it
+      for (let k = 0; k < 22; k++) { const f = 0.3 + 0.7 * k / 22, a = w.t * 2.2 - f * 7 + (k % 2) * Math.PI, rr = (1.5 + 5 * f) * K, px = (w.x + lx * (0.4 + f)) * K + Math.cos(a) * rr, py = (w.y + ly * (0.4 + f)) * K + Math.sin(a) * rr, pr = (2 + 3 * f) * K;
+        g.globalAlpha = 0.26 * grow * (1 - f * 0.5); g.drawImage(puffs[k & 3], px - pr, py - pr, pr * 2, pr * 2); }
       g.globalAlpha = 1; g.globalCompositeOperation = 'lighter';
-      const cxp = w.x * K, cyp = w.y * K, cg = g.createRadialGradient(cxp, cyp, 0, cxp, cyp, 6 * K); cg.addColorStop(0, 'rgba(255,235,170,' + 0.75 * grow + ')'); cg.addColorStop(0.35, 'rgba(255,120,30,' + 0.35 * grow + ')'); cg.addColorStop(1, 'rgba(255,60,0,0)'); g.fillStyle = cg; g.fillRect(cxp - 6 * K, cyp - 6 * K, 12 * K, 12 * K);
+      // the ground inflow: air rushing to the axis drags the flames with it into three arms that wind inward on a
+      // logarithmic spiral, tightening and brightening toward the core
+      for (let arm = 0; arm < 3; arm++) { let px0 = 0, py0 = 0; for (let k = 0; k <= 24; k++) { const r = 7 * Math.pow(0.09, k / 24), a = arm * 2.094 + w.t * 3.2 + Math.log(r) * 1.6, px = (w.x + Math.cos(a) * r) * K, py = (w.y + Math.sin(a) * r) * K;
+          if (k) { const hot = k / 24, fl = 0.75 + 0.25 * Math.sin(now / 60 + k * 1.7 + arm * 3); g.strokeStyle = 'rgba(255,' + (90 + 130 * hot | 0) + ',' + (20 + 90 * hot * hot | 0) + ',' + (0.5 * grow * fl * (0.3 + 0.7 * hot)) + ')'; g.lineWidth = K * (0.5 + 0.9 * (1 - hot)) * fl; g.lineCap = 'round'; g.beginPath(); g.moveTo(px0, py0); g.lineTo(px, py); g.stroke(); }
+          px0 = px; py0 = py; } }
+      // the core: a slender column of flame seen end-on, a small hot disc, with a soft glow round it
+      const cxp = w.x * K, cyp = w.y * K, cg = g.createRadialGradient(cxp, cyp, 0, cxp, cyp, 4 * K); cg.addColorStop(0, 'rgba(255,225,150,' + 0.6 * grow + ')'); cg.addColorStop(0.25, 'rgba(255,140,40,' + 0.32 * grow + ')'); cg.addColorStop(1, 'rgba(255,60,0,0)'); g.fillStyle = cg; g.fillRect(cxp - 4 * K, cyp - 4 * K, 8 * K, 8 * K);
       for (const p of w.ps) { p.z += dt * (0.17 + 0.12 * p.s); const rt = 2.2 * (1 + 2.4 * p.z); p.r += (rt - p.r) * Math.min(1, dt * 1.6); p.a += dt * Math.min(8, 40 / (p.r * p.r) + 0.6); if (p.z >= 1) continue;
         const lean = p.z, pz = 1 + p.z * 0.5, cxw = (w.x + lx * lean) * K, cyw = (w.y + ly * lean) * K, hot = 1 - p.z, al = grow * Math.min(1, p.z * 8) * Math.min(1, (1 - p.z) * 4);
-        g.strokeStyle = 'rgba(255,' + (130 + 120 * hot | 0) + ',' + (30 + 140 * hot * hot | 0) + ',' + (0.85 * al * (0.55 + 0.45 * hot)) + ')';
-        g.lineWidth = Math.max(1, K * (0.14 + 0.2 * p.s) * pz); g.lineCap = 'round'; g.beginPath(); g.arc(cxw, cyw, p.r * K * pz, p.a - 0.5, p.a); g.stroke(); }
+        g.strokeStyle = 'rgba(255,' + (120 + 110 * hot | 0) + ',' + (30 + 90 * hot * hot | 0) + ',' + (0.6 * al * (0.5 + 0.5 * hot)) + ')';
+        g.lineWidth = Math.max(1, K * (0.08 + 0.1 * p.s) * pz); g.lineCap = 'round'; g.beginPath(); g.arc(cxw, cyw, p.r * K * pz, p.a - 0.5, p.a); g.stroke(); }
+      }
       w.ps = w.ps.filter(p => p.z < 1); g.restore(); }
     // where a big fire pulls the air, show the air itself: motes that drift with the wind they are in
     if (LVF.draft) { g.lineCap = 'round'; g.lineWidth = Math.max(1, K * 0.2); while (motes.length < 90) motes.push({ x: Math.random() * G, y: Math.random() * G, a: Math.random() * 2 });
@@ -231,15 +350,16 @@ Proto({
       g.fillStyle = 'rgba(8,24,32,.72)'; g.beginPath(); g.roundRect(size - bw - 10 * u, 10 * u, bw, 26 * u, 8 * u); g.fill(); g.fillStyle = '#e8eef0'; emoji(g, lab, size - 10 * u - bw / 2, 23 * u, 12 * u);
       if (LVF.rain && stepN < LVF.rain[0]) { const ry = 40 * u; g.fillStyle = 'rgba(8,24,32,.72)'; g.beginPath(); g.roundRect(size - 128 * u - 10 * u, ry, 128 * u, 26 * u, 8 * u); g.fill(); g.fillStyle = '#cfe2f0'; emoji(g, 'злива йде із заходу', size - 10 * u - 64 * u, ry + 13 * u, 12 * u); g.fillStyle = '#8fc7ff'; g.fillRect(size - 132 * u, ry + 23 * u, 116 * u * (1 - stepN / LVF.rain[0]), 2 * u); }
       if (tn && stepN) { g.fillStyle = '#ffb070'; g.fillRect(size - bw - 4 * u, 33 * u, (bw - 12 * u) * (1 - stepN / LVF.turn[0]), 2 * u); } }
-    for (const b of LVF.fires) Art.campfire(g, (b[0] + .5) * K, (b[1] + .5) * K, K, st[b[1] * G + b[0]] > 0, now);
+    for (const b of LVF.fires) Art.campfire(g, (b[0] + .5) * K, (b[1] + .5) * K, K, !fx && st[b[1] * G + b[0]] > 0, now);
     for (const h of LVF.huts || []) Art.roof(g, (h[0] + .5) * K, (h[1] + .5) * K, K, { burnt: st[h[1] * G + h[0]] > 0, now });
     // a hut the fire reached burns through: tall flames out of the roof, leaning with the wind, a glow on the ground and a column of smoke
-    for (const h of LVF.huts || []) { if (!st[h[1] * G + h[0]]) continue; const x = (h[0] + .5) * K, y = (h[1] + .5) * K, wa = windAt(h[1] * G + h[0]); g.save(); g.globalCompositeOperation = 'lighter';
+    if (fx) { if (fx.hut) fxPass(g, 2, now, size, K, null); }
+    else for (const h of LVF.huts || []) { if (!st[h[1] * G + h[0]]) continue; const x = (h[0] + .5) * K, y = (h[1] + .5) * K, wa = windAt(h[1] * G + h[0]); g.save(); g.globalCompositeOperation = 'lighter';
       const gl = g.createRadialGradient(x, y, 0, x, y, 10 * K); gl.addColorStop(0, 'rgba(255,150,50,.45)'); gl.addColorStop(1, 'rgba(255,120,40,0)'); g.fillStyle = gl; g.fillRect(x - 10 * K, y - 10 * K, 20 * K, 20 * K);
       for (let k = 0; k < 9; k++) { const t = Art.h(k + h[0]), f = 0.5 + 0.5 * Math.sin(now / 60 + k * 1.9), bx = x + (t - 0.5) * 6 * K, by = y + (Art.h(k * 5 + h[1]) - 0.5) * 4 * K, hh = (3 + 3 * f) * K;
         tongue(g, bx, by, bx + (wa[0] * 2.5 + Math.sin(now / 150 + k) * 0.2) * hh, by - hh * 0.9 + wa[1] * 2.5 * hh, K * 0.9, 'rgba(255,90,20,.45)'); tongue(g, bx, by, bx + (wa[0] * 1.5) * hh * 0.6, by - hh * 0.55, K * 0.45, 'rgba(255,230,140,.6)'); }
       g.globalCompositeOperation = 'source-over'; for (let k = 0; k < 8; k++) { const p = ((now / 2600 + k / 8) % 1), sx2 = x + (wa[0] * 40 * p + Math.sin(p * 5 + k) * 0.8) * K, sy2 = y + (wa[1] * 40 * p - 6 * p) * K, rr = (1.5 + p * 4) * K;
-        g.globalAlpha = 0.45 * (1 - p); g.drawImage(puff, sx2 - rr, sy2 - rr, rr * 2, rr * 2); } g.globalAlpha = 1; g.restore(); }
+        g.globalAlpha = 0.45 * (1 - p); g.drawImage(puffs[1], sx2 - rr, sy2 - rr, rr * 2, rr * 2); } g.globalAlpha = 1; g.restore(); }
     if (this.hover && this.state === 'idle') { const x = (this.hover[0] + .5) * K, y = (this.hover[1] + .5) * K, fl = Math.sin(now / 60); g.save(); g.globalCompositeOperation = 'lighter'; const hg = g.createRadialGradient(x, y, 0, x, y, 3 * K); hg.addColorStop(0, 'rgba(255,190,90,.6)'); hg.addColorStop(1, 'rgba(255,150,60,0)'); g.fillStyle = hg; g.fillRect(x - 3 * K, y - 3 * K, 6 * K, 6 * K); tongue(g, x, y + K * 0.4, x + fl * K * 0.2, y - K * (1.8 + 0.3 * fl), K * 0.5, 'rgba(255,120,30,.7)'); tongue(g, x, y + K * 0.4, x, y - K * 1.1, K * 0.28, 'rgba(255,240,180,.85)'); g.restore(); }
   }
 });
