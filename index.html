@@ -1,14 +1,22 @@
 <!doctype html>
 <html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pleso: одна крапля</title>
+<title>Pleso</title>
 <style>
 html,body{margin:0;height:100%;background:#0d1b22;color:#e8eef0;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
 #wrap{display:flex;flex-direction:column;align-items:center;padding:12px;box-sizing:border-box;min-height:100%}
 #top{display:flex;align-items:center;gap:8px;width:100%;max-width:900px;margin-bottom:8px;font-size:14px;color:#a9c3ce}
 #top b{font-weight:600;color:#e8eef0;margin-right:auto}
-.lv{width:26px;padding:3px 0;text-align:center;font-size:12px}
+.lv{width:38px;height:38px;padding:0;text-align:center;font-size:14px;position:relative}
+.lv.first::after{content:'★';position:absolute;right:3px;top:0;font-size:9px;color:#ffd36b}
+#top button{padding:5px 11px;font-size:13px}
+#menu{position:fixed;inset:0;z-index:5;display:none;background:rgba(8,20,27,.96);overflow:auto;padding:18px}
+#menu.on{display:block}
+#menu>div{max-width:620px;margin:0 auto}
+#menu h3{margin:18px 0 8px;font-size:14px;font-weight:600;color:#8fc7dc}
+#menu h3 span{font-weight:400;color:#8fa6af;margin-left:8px}
+#menu .g{display:flex;gap:6px;flex-wrap:wrap}
+#mtop{display:flex;align-items:center}#mtop b{font-size:20px;margin-right:auto}
 .lv.done{color:#8fe0b8;border-color:#3f8f72}
-#lvs{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
 .lv.cur{background:#2f6d86;border-color:#6fb3cf}
 #stage{position:relative;border-radius:16px;overflow:hidden;touch-action:none;cursor:crosshair}
 #stage canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
@@ -37,15 +45,16 @@ button.go{background:#2f8f6f;border-color:#63c9a4;color:#fff}
 kbd{font:inherit;font-size:12px;border:1px solid #5b7d8d;border-radius:5px;padding:0 5px;margin-left:6px;color:#a9c3ce}
 #sub{font-size:13px;color:#8fa6af;margin-top:6px;width:100%;max-width:900px}
 #snd{color:#a9c3ce}
-@media (max-width:600px){#top{flex-wrap:wrap}#top b{flex-basis:100%}#lvs{justify-content:flex-start}#bar{flex-wrap:wrap;gap:8px}#msg{flex-basis:100%;min-height:58px;font-size:14px}#bar button{flex:1}.lv{width:27px;font-size:13px}#sub{font-size:12px}}
+@media (max-width:600px){#top{flex-wrap:wrap}#top b{flex-basis:auto}#bar{flex-wrap:wrap;gap:8px}#msg{flex-basis:100%;min-height:58px;font-size:14px}#bar button{flex:1}#sub{font-size:12px}}
 @media (pointer:coarse){kbd{display:none}}
 </style></head><body><div id="wrap">
-<div id="top"><b id="lvname"></b><span id="lvs"></span></div>
-<div id="stage"><canvas id="gl"></canvas><canvas id="ov"></canvas><div class="barx" id="bt"></div><div class="barx" id="bb"></div><div id="rep">ПОВТОР · дотик пропускає</div><div id="fin"><b id="fint"></b><span id="fins"></span></div>
-<div id="card"><div><small id="cnum"></small><h2 id="cname"></h2><p id="ctext"></p><button id="clisten">Послухати</button> <button class="go" id="cgo">Почати</button></div></div></div>
-<div id="bar"><div id="msg"></div><button id="listen">Мелодія<kbd>M</kbd></button><button id="hint">Підказка<kbd>H</kbd></button><button id="again">Ще раз<kbd>R</kbd></button><button id="next" class="go">Далі<kbd>N</kbd></button><button id="snd"></button></div>
-<div id="sub">Спроб: <span id="tries">0</span>. Кільця показують, куди піде хвиля: що блідіше кільце, то слабша хвиля. Що більше пунктирне коло на латті, то вища хвиля йому потрібна. Цятки — ваші попередні кидки: що тепліший колір, то ближче було до перемоги.</div>
+<div id="top"><b id="lvname"></b><button id="lang"></button><button id="ponds"></button></div>
+<div id="stage"><canvas id="gl"></canvas><canvas id="ov"></canvas><div class="barx" id="bt"></div><div class="barx" id="bb"></div><div id="rep"></div><div id="fin"><b id="fint"></b><span id="fins"></span></div>
+<div id="card"><div><small id="cnum"></small><h2 id="cname"></h2><p id="ctext"></p><button id="clisten"></button> <button class="go" id="cgo"></button></div></div></div>
+<div id="bar"><div id="msg"></div><button id="listen"></button><button id="hint"></button><button id="again"></button><button id="next" class="go"></button><button id="snd"></button></div>
+<div id="sub"></div>
 </div>
+<div id="menu"><div><div id="mtop"><b id="mname"></b><button id="mclose"></button></div><div id="mbody"></div></div></div>
 <script id="fs" type="x-shader/x-fragment">#version 300 es
 precision highp float;
 in vec2 v;out vec4 o;
@@ -79,6 +88,10 @@ float depthAt(vec2 s){float d=min(1.,(1.-ell(s))*uBase);for(int i=0;i<4;i++){vec
 float shore(vec2 s){float r=(1.-sqrt(ell(s)))*min(uPond.z,uPond.w);for(int i=0;i<2;i++)r=min(r,length(s-uLand[i].xy)-uLand[i].z);return r;}
 float segd(vec2 p,vec4 a){vec2 d=a.zw-a.xy,q=p-a.xy;float t=clamp(dot(q,d)/max(dot(d,d),1e-4),0.,1.);return length(q-d*t);}
 float wallD(vec2 s){return min(min(segd(s,uWall[0]),segd(s,uWall[1])),min(segd(s,uWall[2]),segd(s,uWall[3])))-uWallW;}
+// river pebbles: the nearest of a jittered grid of round stones; x is the distance into the stone (0 at the rim, 1 in the middle), yz its own random numbers
+vec4 pebb(vec2 p){vec2 i=floor(p),f=p-i;float b=9.;vec3 r=vec3(0.);vec2 d2=vec2(0.);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),h=vec2(hash(i+g+1.7),hash(i+g+8.3)),q=f-g-.5-(h-.5)*.7;float sz=.3+.28*hash(i+g+4.9),a=h.x*6.28;q=vec2(q.x*cos(a)+q.y*sin(a),(q.y*cos(a)-q.x*sin(a))*1.35);float d=length(q)/sz;if(d<b){b=d;r=vec3(h,0.);d2=q/sz;}}
+return vec4(max(1.-b,0.),r.xy,d2.x+d2.y);}
+float dep0(vec2 s){return depthAt(s);}
 float caus(vec2 p,float t){const float TAU=6.28318;p=mod(p,TAU)-250.;vec2 i=p;float c=1.,k=.005;
 for(int n=0;n<4;n++){float tt=t*(1.-(3.5/float(n+1)));i=p+vec2(cos(tt-i.x)+sin(tt+i.y),sin(tt-i.y)+cos(tt+i.x));c+=1./length(vec2(p.x/(sin(i.x+tt)/k),p.y/(cos(i.y+tt)/k)));}
 c/=4.;c=1.17-pow(c,1.4);return pow(abs(c),8.);}
@@ -147,22 +160,28 @@ vec3 grass=mix(vec3(.17,.36,.13),vec3(.38,.56,.2),fbm(s*.3))*(.75+.5*noise(s*4.)
 col=mix(sand,grass,smoothstep(.3,.75,tt+(fbm(s*.45)-.5)*.6));
 if(uReed<.5){float st=smoothstep(-3.6,-.2,sh+(noise(s*.7)-.5)*1.6);vec2 gc=floor(s*.55+vec2(0.,floor(s.x*.55)*.5));vec3 stc=vec3(.6,.58,.54)*(.62+.5*hash(gc))*(.8+.3*fbm(s*2.));col=mix(col,stc,st);}
 col*=mix(.66,1.,smoothstep(0.,1.8,-sh));col*=mix(vec3(1.),vec3(1.05,.8,.62),uFin*(1.-uNight));col*=1.-.32*uNight;}
-else{float h=H(s),e=uDrop.w>.5&&length(s-uDrop.xy)<17.?.2:.75;float hx=H(s+vec2(e,0))-H(s-vec2(e,0)),hy=H(s+vec2(0,e))-H(s-vec2(0,e));
+else{float h=H(s),e=uDrop.w>.5&&length(s-uDrop.xy)<17.?.2:.75;bool fr=uDrop.w<.5;float hx=fr?Hb(s+vec2(e,0))-Hb(s-vec2(e,0)):H(s+vec2(e,0))-H(s-vec2(e,0)),hy=fr?Hb(s+vec2(0,e))-Hb(s-vec2(0,e)):H(s+vec2(0,e))-H(s-vec2(0,e));
 vec2 a=vec2(noise(s*.8+vec2(uT*.55,0.))-.5,noise(s*.8+vec2(5.,uT*.45))-.5)*.05+(vec2(noise(s*2.6-uT*.9),noise(s*2.6+uT*.8+9.))-.5)*.02;float gust=smoothstep(.55,.85,fbm(s*.06+vec2(uT*.035,uT*.02)));a+=(vec2(noise(s*4.1+uT*2.3),noise(s*4.1-uT*2.1+3.))-.5)*.09*gust; // cat's paws: patches of wind ripple that drift across the pond
 float slope=clamp(length(vec2(hx,hy))*55.,0.,1.)*(uDrop.w>.5?smoothstep(9.,18.,length(s-uDrop.xy)):1.); /* the crater and the crown are glassy smooth: no capillaries on them */vec2 cg=vec2(noise(s*5.3+vec2(uT*2.1,0.))-noise(s*5.3+vec2(uT*2.1+.37,0.)),noise(s*5.3+vec2(0.,uT*1.8))-noise(s*5.3+vec2(.37,uT*1.8)))*slope*.9; // capillary ripples riding on the wave's slopes
 float nr=uDrop.w>.5?1.-smoothstep(9.,17.,length(s-uDrop.xy)):0.;float gk=mix(19.,15./(2.*e),nr);vec3 n=normalize(vec3(-hx*gk-a.x*mix(.6,.15,nr)-cg.x,-hy*gk-a.y*mix(.6,.15,nr)-cg.y,1.));
 float dep=depthAt(s);vec2 sb=s+n.xy*(2.+11.*dep)+rd.xy/max(-rd.z,.15)*dep*3.*uTilt;if(shore(sb)<.3)sb=s;
 vec3 bt=vec3(.86,.78,.6)*(.8+.32*fbm(sb*.8));
 bt*=.92+.08*sin(sb.x*1.5+sin(sb.y*.45)*2.+fbm(sb*.3)*6.);
-float pb=smoothstep(.7,.76,noise(sb*1.1+30.));bt=mix(bt,vec3(.46,.44,.4)*(.8+.4*noise(sb*4.)),pb*.7);
+vec4 pe=pebb(sb*.62);float pm=smoothstep(0.,.1,pe.x)*smoothstep(.42,.6,noise(sb*.16+30.)+.25*step(.8,pe.y));
+bt*=1.-.35*pm*0.-.3*smoothstep(0.,.12,pebb(sb*.62+normalize(L.xy+1e-4)*.16).x)*(1.-pm)*smoothstep(.42,.6,noise(sb*.16+30.));
+vec3 stn=mix(mix(vec3(.45,.43,.4),vec3(.66,.6,.5),pe.y),vec3(.5,.36,.3),step(.86,pe.z))*(.8+.35*noise(sb*5.))*(.72+.5*pow(pe.x,.5));bt=mix(bt,stn,pm*.85);
+float wg=smoothstep(.52,.74,fbm(sb*.09+vec2(3.,17.)))*smoothstep(.45,.9,dep0(sb));vec2 sw=vec2(sin(uT*.7+sb.y*.35),cos(uT*.6+sb.x*.3))*.5; // water plants sway on the bottom
+float bl=smoothstep(.35,.75,noise(vec2(sb.x*2.2+sw.x,sb.y*.55+sw.y)))*smoothstep(.3,.7,noise(sb*.5+sw*.4));bt=mix(bt,mix(vec3(.1,.2,.07),vec3(.3,.42,.14),noise(sb*1.7)),wg*bl*.85);
 float lap=H(s+vec2(1,0))+H(s-vec2(1,0))+H(s+vec2(0,1))+H(s-vec2(0,1))-4.*h;
-float ca=caus(sb*.36,uT*.65)*(1.15-.75*dep)+max(-lap,0.)*10.;
-bt*=(.74+ca)*mix(vec3(1.),vec3(1.1,.85,.6),uFin);
+vec2 cs=sb*.36+n.xy*.5;float c0=caus(cs,uT*.65),c1=caus(cs+vec2(.035,.02),uT*.65),cf=max(-lap,0.)*13.*(1.-nr),shd=max(lap,0.)*5.*(1.-nr);vec3 ca=vec3(c0,.5*(c0+c1),c1)*(1.25-.75*dep)+cf;
+bt*=max(.7-shd+ca,.25)*mix(vec3(1.),vec3(1.1,.85,.6),uFin);
 vec3 tr=exp(-dep*dep*vec3(4.4,1.75,1.05));
-col=bt*tr+mix(vec3(.01,.16,.28),vec3(.05,.1,.2),uFin)*(1.-tr);col=mix(col,vec3(0.,.02,.07),smoothstep(1.03,1.85,dep)*.82);col*=1.+clamp(h*6.5,-.4,.7)*(1.-.6*nr);
-col+=mix(vec3(.85,.95,1.),vec3(1.,.85,.6),uFin)*smoothstep(.02,.09,h)*.32*(1.-.7*nr);
+col=bt*tr+mix(vec3(.01,.16,.28),vec3(.05,.1,.2),uFin)*(1.-tr);col=mix(col,vec3(0.,.02,.07),smoothstep(1.03,1.85,dep)*.82);col*=.86+.34*fbm(s*.045+vec2(2.,9.));col+=vec3(.05,.11,.12)*max(c0-.16,0.)*smoothstep(.5,1.,dep)*(1.-uNight*.7)*(1.-nr);col*=1.+clamp(h*6.5,-.4,.7)*(1.-.6*nr);
+col+=mix(vec3(.85,.95,1.),vec3(1.,.85,.6),uFin)*smoothstep(.02,.09,h)*.26*(1.-.7*nr);
+vec2 wn=vec2(-hx,-hy)*gk;float ld=dot(wn,normalize(L.xy+1e-4));col*=1.+clamp(ld*.55,-.38,.5)*(1.-nr)*(1.-.5*uFin);
 vec2 so=-normalize(L.xy)*(.6+uFin*1.4);
 col*=mix(.6,1.,smoothstep(-.3,1.5,wallD(s-so*2.5)));
+for(int i=0;i<3;i++){if(uRock[i].z<.5)continue;float rk=length(s-uRock[i].xy)-uRock[i].z*1.0;col=mix(col,col*vec3(.5,.55,.5)+vec3(.05,.06,.045),smoothstep(2.6,0.,rk)*.6*(1.-nr));float fl=smoothstep(.55,.0,abs(rk-.35-abs(h)*5.-.18*sin(uT*1.6+atan(s.y-uRock[i].y,s.x-uRock[i].x)*3.)))*smoothstep(.3,.6,noise(s*2.1+uT*.4)+abs(h)*6.);col=mix(col,vec3(.95,.98,1.)*mix(vec3(1.),vec3(1.,.85,.7),uFin),fl*.5);}
 for(int i=0;i<3;i++){float ds=length(s-uRock[i].xy-so*uRock[i].z);col*=mix(.6,1.,smoothstep(uRock[i].z*.9,uRock[i].z*1.2,ds));}
 for(int i=0;i<6;i++){float dg=length(s-uB[i].xy);col+=vec3(1.,.55,.12)*exp(-dg*dg/60.)*uFin*uB[i].w*(.45+.15*sin(uT*5.+float(i)));
 // a glitter path: on rippled water the glow of a lit lily is mirrored by every facet that tilts toward the camera, so it stretches into a broken streak running toward the viewer
@@ -173,8 +192,11 @@ float F=.03+.97*pow(1.-max(dot(n,V),0.),5.);
 vec3 R=reflect(-V,n);float dn=smoothstep(.0,-.25,R.z)*nr;R.z=abs(R.z);vec3 rf=mix(sky(R,L),col*.8,dn); // inside the crater a ray that bounces downward meets the far wall, not the sky
 if(nr>.5&&uDrop.z>0.&&uDrop.z<1.){float t=.25,hit=0.;vec3 q0=vec3(s,h*15.*uTilt);for(int i=0;i<24;i++){vec3 q=q0+R*t;if(q.z>8.||t>12.)break;float d=splD(q,uDrop.xy,uDrop.z);if(d<.03){hit=1.;break;}t+=max(d,.05);}
 if(hit>.5)rf=mix(rf,mix(col,sky(normalize(vec3(-R.xy,.5)),L),.45)*.8,.85);} // the jet and the crown mirrored in the water
+float cm=smoothstep(.46,.8,fbm(s*.022+n.xy*.9+vec2(uT*.008,0.)));col=mix(col,mix(vec3(.78,.87,.95),vec3(1.,.74,.55),uFin),cm*.13*(1.-nr)*(1.-uTilt)*(1.-uNight));
 col=mix(col,rf,clamp(F*mix(1.3,1.,nr),0.,.92));
 float sd=max(dot(R,L),0.);col+=SC*(pow(sd,300.)*3.2*(1.-.45*nr)+pow(sd,40.)*.25*uFin)*(1.-dn);
+vec2 gg0=floor(s*3.2),gq=fract(s*3.2)-.5;float gh=hash(gg0),tw=pow(max(0.,sin(uT*(1.3+2.*gh)+gh*40.)),24.),gz=smoothstep(.22,.0,length(gq-(vec2(gh,hash(gg0+5.))-.5)*.5));col+=SC*gz*(tw*step(.9,hash(gg0+2.))*(.25+.75*gust)+smoothstep(.25,.75,ld)*step(.55,gh)*.8)*(1.-nr)*(1.-uTilt*.6)*(1.-.5*uNight);
+// a wet dark band where the water has just been, then the lace of foam
 float fo=smoothstep(1.7,0.,sh+(noise(s*1.6+uT*.35)-.5)*1.5+sin(uT*1.4+s.x*.3+s.y*.2)*.3);col=mix(col,vec3(.96,.98,.99)*mix(vec3(1.),vec3(1.,.85,.7),uFin),fo*.6);
 vec3 TN=mix(vec3(1.),vec3(1.08,.84,.66),uFin*.7);
 for(int i=0;i<2;i++){float dw=length(s-uWeed[i].xy)-uWeed[i].z+1.+(fbm(s*.45+float(i)*7.)-.5)*4.5;
@@ -281,14 +303,15 @@ const N=120,STEPS=760,DAMP=0.9982,RB=10,DISP=0.07;
 const blk=new Uint8Array(N*N),dep=new Float32Array(N*N),c2=new Float32Array(N*N),dmp=new Float32Array(N*N),cE=new Float32Array(N*N),cS=new Float32Array(N*N),bb=new Float32Array(N*N),AA=new Float32Array(N*N);
 let A1=new Float32Array(N*N),A2=new Float32Array(N*N),OP=new Int32Array(0);
 const nE=new Int32Array(N*N),nW=new Int32Array(N*N),nS=new Int32Array(N*N),nN=new Int32Array(N*N);
-let LV=null,BUOYS=[],U=new Float32Array(N*N),P=new Float32Array(N*N),Q=new Float32Array(N*N),MX=[],ARR=[],QS=[],MQ=[],STEP=0;
+let LV=null,BUOYS=[],U=new Float32Array(N*N),P=new Float32Array(N*N),Q=new Float32Array(N*N),MX=[],ARR=[],QS=[],MQ=[],STEP=0,STONE=null; // STONE: [x,y,r], the one stone the player may move
+
 function segd(x,y,a){const dx=a[2]-a[0],dy=a[3]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-a[0]-dx*t,y-a[1]-dy*t)}
-function buildLevel(L){LV=L;BUOYS=L.lilies;QS=L.quiet||[];blk.fill(0);const[cx,cy,rx,ry]=L.pond;
+function buildLevel(L,st){LV=L;STONE=st||L.stone||null;const RK=(L.rocks||[]).concat(STONE?[STONE]:[]);BUOYS=L.lilies;QS=L.quiet||[];blk.fill(0);const[cx,cy,rx,ry]=L.pond;
 for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x;const e=((x-cx)/rx)**2+((y-cy)/ry)**2;let out=e>=1||x<1||y<1||x>N-2||y>N-2;
 let sh=(1-Math.sqrt(e))*Math.min(rx,ry);
 for(const[lx,ly,lr]of L.lands||[]){const dl=Math.hypot(x-lx,y-ly)-lr;if(dl<0)out=true;sh=Math.min(sh,dl)}
 if(out){blk[i]=1;dep[i]=0;c2[i]=0;dmp[i]=0;continue}
-for(const[rx2,ry2,rr]of L.rocks||[])if((x-rx2)**2+(y-ry2)**2<rr*rr)blk[i]=1;
+for(const[rx2,ry2,rr]of RK)if((x-rx2)**2+(y-ry2)**2<rr*rr)blk[i]=1;
 for(const w of L.walls||[])if(segd(x,y,w)<w[4])blk[i]=1;
 let d=Math.min(1,(1-e)*L.base);for(const[bx,by,ba,bw]of L.bars||[])d-=ba*Math.exp(-((x-bx)**2+(y-by)**2)/bw);
 d=Math.max(0.1,Math.min(2,d));dep[i]=d;c2[i]=0.25*(0.22+0.78*d);bb[i]=Math.min(0.5,DISP*d*d);
@@ -317,10 +340,25 @@ function judge(){const t=LV.tune,n=BUOYS.length;if(ARR.some(a=>!a))return{ok:0,e
 for(let i=0;i<n;i++){if(t.f[ord[i]]!==t.f[i])ok=0;if(i){if(ARR[ord[i]]-ARR[ord[i-1]]<5)ok=0;err=Math.max(err,Math.abs(ARR[ord[i]]-ARR[ord[0]]-t.on[i]*t.unit))}}
 if(err>t.tol)ok=0;return{ok,err,ord}}
 function canDrop(x,y){if(x<1||y<1||x>=N-1||y>=N-1||blk[y*N+x])return 0;for(const[bx,by]of BUOYS)if(Math.hypot(bx-x,by-y)<16)return 0;for(const[bx,by]of QS)if(Math.hypot(bx-x,by-y)<12)return 0;return 1}
+// The wave run backwards. One drop moves every lily; which drops move one lily? The same steps, transposed, started from a single
+// point on the lily, answer that for every spot of the pond at once and exactly: after n steps the water read through the drop's
+// own shape at a spot is what a drop there would have done to the lily in n steps.
+const GK=Array.from({length:15},(_,k)=>Math.exp(-((k-7)**2)/7)),EW=new Float32Array(N*N),EY=new Float32Array(N*N),EZ=new Float32Array(N*N);
+function echoNew(x,y){const a=new Float32Array(N*N);a[y*N+x]=1;return{x,y,a,p:new Float32Array(N*N),m:new Float32Array(N*N),n:0}}
+function echoTick(e){const n=OP.length,a=e.a,p=e.p;let y=EY,z=EZ;for(let j=0;j<n;j++){const i=OP[j];y[i]=a[i];EW[i]=a[i]/(1+4*bb[i])}
+for(let k=1;k<=4;k++){for(let j=0;j<n;j++){const i=OP[j];AA[i]=y[i]*bb[i]/(1+4*bb[i])}
+for(let j=0;j<n;j++){const i=OP[j],v=AA[nE[i]]+AA[nW[i]]+AA[nS[i]]+AA[nN[i]];z[i]=v;EW[i]+=k<4?v/(1+4*bb[i]):v}
+const t=y;y=z;z=t}
+for(let j=0;j<n;j++){const i=OP[j],c=EW[i],d=DAMP*dmp[i];p[i]=DAMP*(a[i]+dmp[i]*a[i]+cE[i]*(EW[i+1]-c)+cE[i-1]*(EW[i-1]-c)+cS[i]*(EW[i+N]-c)+cS[i-N]*(EW[i-N]-c))-d*p[i]}
+e.a=p;e.p=a;e.n++}
+// reads the echo at every sth cell: what a drop there does to the lily at this step
+function echoRead(e,s,out,o=s){const a=e.a,p=e.p,n=OP.length;for(let j=0;j<n;j++){const i=OP[j];AA[i]=a[i]-DAMP*dmp[i]*p[i]}
+for(let y=1;y<N-1;y++)for(let x=o;x<N-1;x+=s){let v=0;const i=y*N+x;for(let k=Math.max(-7,1-x);k<=7&&x+k<N-1;k++){const q=i+k;if(!blk[q])v+=GK[k+7]*AA[q]}EY[i]=v}
+for(let y=o;y<N-1;y+=s)for(let x=o;x<N-1;x+=s){let v=0;const i=y*N+x;for(let k=Math.max(-7,1-y);k<=7&&y+k<N-1;k++)v+=GK[k+7]*EY[i+k*N];out?out(i,-v):0;v=Math.abs(v);if(v>e.m[i])e.m[i]=v}}
 //<CORE
 const LEVELS=[
 {name:'Перша крапля',nocard:1,lesson:'Торкніться води: упаде крапля, і хвиля розкриє латаття. Що ближче крапля, то вища хвиля.',pond:[60,60,54,52],reeds:1,base:30,lilies:[[60,46]],T:0.0708,hint:[51,60,13],best:[47,56]},
-{name:'Відстань',lesson:'Що далі біжить хвиля, то нижчою вона стає. Знайдіть місце, звідки хвиля дійде до обох латать ще високою.',pond:[60,60,54,50],reeds:1,base:30,lilies:[[30,60],[90,60]],T:0.0643,hint:[63,63,13],best:[59,59]},
+{name:'Відстань',lesson:'Що далі біжить хвиля, то нижчою вона стає. Хвиля однакова в обидва боки: звідки до вас дійшли б брижі від латаття, звідти й ваша крапля дістане до нього. Подивіться на луну і знайдіть, де зони перетнуться.',pond:[60,60,54,50],reeds:1,base:30,lilies:[[30,60],[90,60]],T:0.0643,hint:[63,63,13],best:[59,59]},
 {name:'Камінь',lesson:'Камінь затуляє хвилю: за ним лишається тиха тінь. Киньте краплю так, щоб жодне латаття не сховалося за каменем.',pond:[60,60,54,50],reeds:1,base:30,rocks:[[70,60,8]],lilies:[[30,60],[92,60]],T:0.0634,hint:[64,67,13],best:[68,71]},
 {name:'Ряска',lesson:'Ряска на поверхні гасить хвилю. Знайдіть місце, звідки хвиля обійде зелену пляму.',pond:[60,60,55,50],reeds:1,base:30,weeds:[[60,60,14]],lilies:[[28,60],[92,60]],T:0.0595,hint:[63,39,13],best:[59,35]},
 {name:'Мілина',lesson:'Світле дно — це мілина. Над нею хвиля сповільнюється і росте вгору, як цунамі біля берега. Лататтю на мілині вистачить і далекої хвилі.',pond:[60,60,55,50],reeds:1,base:30,bars:[[90,60,.9,260]],lilies:[[28,60],[90,60]],T:0.0882,hint:[45,54,13],best:[41,50]},
@@ -338,7 +376,7 @@ const LEVELS=[
 {name:'Коліно',lesson:'Канал повертає за ріг. Хвиля поверне разом із ним.',pond:[60,60,55,52],reeds:1,base:30,walls:[[30,30,94,30,2.2],[30,44,80,44,2.2],[94,30,94,98,2.2],[80,44,80,98,2.2]],lilies:[[87,90],[36,80]],T:0.0323,hint:[30,45,13],best:[26,41]},
 {name:'Еліпс і ряска',lesson:'Прямий шлях закрила ряска. Але кам\u2019яні береги довгого ставка все одно зберуть хвилю в одну точку. Це латаття велике: щоб розкрити його до межі, потрібна дуже висока хвиля, і зблизька однієї краплі не вистачить.',pond:[60,60,38,56],base:30,weeds:[[60,60,11]],lilies:[[60,101]],T:0.1409,hint:[63,24,13],best:[59,20]},
 {name:'Щедрик і скеля',lesson:'Скеля стоїть на шляху до однієї з нот. Хвиля обійде її, але дорога в обхід довша, і нота прозвучить пізніше.',pond:[60,60,54,50],reeds:1,base:30,rocks:[[58,60,12]],lilies:[[38,60],[55,28],[72,51],[87,82]],T:0.012,tune:{title:'«Щедрик»',f:[466.16,440,466.16,392],on:[0,2,3,4],unit:30,tol:12},hint:[18,56,13],best:[14,60]},
-{name:'Плесо',lesson:'Останній ставок. Кам\u2019яні береги й острови відбивають хвилю, мілини її повертають, ряска гасить. Простого місця тут немає: шукайте, де хвилі складуться.',pond:[60,60,56,54],base:2.6,lands:[[120,20,26],[10,118,24]],rocks:[[46,56,8],[80,70,7]],walls:[[60,6,60,34,2.2],[30,84,56,84,2.2]],bars:[[90,44,.8,220],[40,100,.7,180]],weeds:[[72,96,9]],lilies:[[30,36],[90,44],[40,100],[98,90]],T:0.0545,hint:[60,70,13],best:[56,74]},
+{name:'Плесо',lesson:'Кам\u2019яні береги й острови відбивають хвилю, мілини її повертають, ряска гасить. Простого місця тут немає: шукайте, де хвилі складуться.',pond:[60,60,56,54],base:2.6,lands:[[120,20,26],[10,118,24]],rocks:[[46,56,8],[80,70,7]],walls:[[60,6,60,34,2.2],[30,84,56,84,2.2]],bars:[[90,44,.8,220],[40,100,.7,180]],weeds:[[72,96,9]],lilies:[[30,36],[90,44],[40,100],[98,90]],T:0.0545,hint:[60,70,13],best:[56,74]},
 {name:'Брате Якове',lesson:'Темна вода — це глибока яма. Над нею хвиля біжить швидше, тож нота за ямою прозвучить раніше, ніж здається. Мелодія: «Брате Якове».',pond:[60,60,54,50],reeds:1,base:30,bars:[[62,60,-1,260]],lilies:[[40,60],[43,35],[76,60],[84,85]],T:0.012,tune:{title:'«Брате Якове»',f:[261.63,293.66,329.63,261.63],on:[0,1,2,3],unit:30,tol:13},hint:[24,58,13],best:[20,62]},
 {name:'Подвійна лінза',lesson:'Дві мілини одна за одною: перша збирає хвилю, друга передає її далі.',pond:[60,60,56,40],reeds:1,base:30,bars:[[44,60,.9,150],[78,60,.9,150]],lilies:[[100,60],[26,36]],T:0.0648,hint:[30,60,13],best:[26,56]},
 {name:'Зіронька',lesson:'Початок «Мерехти, зіронько»: дві червоні ноти, потім дві сині. Сині сховані за стіною, а за щілиною ще й глибока яма.',pond:[60,60,54,50],reeds:1,base:30,walls:[[60,4,60,50,2.2],[60,70,60,116,2.2]],bars:[[84,60,-1,240]],lilies:[[42,60],[41,33],[69,50],[81,48]],T:0.012,tune:{title:'«Мерехти, зіронько»',f:[261.63,261.63,392,392],on:[0,1,2,3],unit:30,tol:11},hint:[21,61,13],best:[17,65]},
@@ -368,12 +406,112 @@ const LEVELS=[
 {name:'Щедрик двічі',lesson:'Мотив «Щедрика» починається вдруге. Скеля затримує одну з нот.',pond:[60,60,51,55],reeds:1,base:30,rocks:[[44,56,8]],lilies:[[60,32],[38,42],[83,52],[70,66],[47,77],[62,97]],T:0.012,tune:{title:'«Щедрик»',f:[466.16,440,466.16,392,466.16,440],on:[0,2,3,4,6,8],unit:18,tol:8},hint:[56,17,13],best:[60,13]},
 {name:'Дзвіночки',lesson:'Усі шість нот однакові, важить лише ритм: три ноти, пауза, ще три. Три ноти сховані за стіною.',pond:[60,60,55,51],reeds:1,base:30,walls:[[62,116,62,72,2.2],[62,48,62,4,2.2]],lilies:[[34,60],[36,81],[45,34],[76,60],[77,78],[91,46]],T:0.012,tune:{title:'ритм дзвіночків',f:[329.63,329.63,329.63,329.63,329.63,329.63],on:[0,1,2,4,5,6],unit:22,tol:9},hint:[18,57,13],best:[14,61]},
 {name:'Ода на плесі',lesson:'Знову «Ода до радості», але на шляху мілина, яма і скеля.',pond:[60,60,51,55],reeds:1,base:30,rocks:[[60,58,7]],bars:[[42,70,0.9,200],[80,50,-1,240]],lilies:[[60,84],[38,84],[89,73],[48,56],[84,38],[61,30]],T:0.012,tune:{title:'«Оду до радості»',f:[329.63,329.63,349.23,392,392,349.23],on:[0,1,2,3,4,5],unit:24,tol:10},hint:[56,98,13],best:[60,102]},
-{name:'Тихе плесо',lesson:'Останній ставок: чотири латаття, дві жабки і все, що ви вже бачили.',pond:[60,60,56,55],base:2.6,lands:[[61,61,9]],rocks:[[32,40,7],[86,83,7]],walls:[[60,76,60,110,2.2]],bars:[[87,53,0.8,200],[29,87,-1,220]],weeds:[[47,25,9]],lilies:[[23,60],[73,20],[101,63],[45,101]],quiet:[[80,97],[94,39]],T:0.0465,Tq:0.0459,hint:[27,42,13],best:[23,38]}];
+{name:'Тихе плесо',lesson:'Останній ставок: чотири латаття, дві жабки і все, що ви вже бачили.',pond:[60,60,56,55],base:2.6,lands:[[61,61,9]],rocks:[[32,40,7],[86,83,7]],walls:[[60,76,60,110,2.2]],bars:[[87,53,0.8,200],[29,87,-1,220]],weeds:[[47,25,9]],lilies:[[23,60],[73,20],[101,63],[45,101]],quiet:[[80,97],[94,39]],T:0.0465,Tq:0.0459,hint:[27,42,13],best:[23,38]},
+{name:'Свій камінь',lesson:'Камінь у золотому колі ваш: його можна пересунути. Вода за каменем тихіша. Поставте його між краплею і жабкою.',pond:[60,60,55,51],reeds:1,base:30,lilies:[[83,61],[30,64]],quiet:[[48,25]],stone:[70,25,8],stoneBest:[52,43],T:0.0666,Tq:0.0251,hint:[56,85,13],best:[52,88]},
+{name:'Одна тінь на двох',lesson:'Жабок дві, а камінь один. Шукайте місце для краплі, звідки одна тінь накриє обох або до другої й так далеко.',pond:[60,60,55,51],reeds:1,base:30,lilies:[[71,55],[43,34]],quiet:[[100,73],[83,28]],stone:[25,43,8],stoneBest:[61,43],T:0.0636,Tq:0.0464,hint:[28,57,13],best:[24,60]},
+{name:'Камінь і мілина',lesson:'На мілині хвиля росте. Камінь перед мілиною не дасть їй вирости.',pond:[60,60,55,51],reeds:1,base:30,bars:[[86,62,0.9,230]],lilies:[[43,30],[44,67]],quiet:[[86,45]],stone:[25,34,7],stoneBest:[70,43],T:0.0803,Tq:0.0293,hint:[32,49,13],best:[28,52]},
+{name:'Дві щілини, один камінь',lesson:'У стіні дві щілини. Одну можна заступити каменем.',pond:[60,60,55,52],reeds:1,base:30,walls:[[4,60,28,60,2.2],[42,60,78,60,2.2],[92,60,116,60,2.2]],lilies:[[77,50],[91,83]],quiet:[[46,88]],stone:[43,25,8],stoneBest:[35,60],T:0.0305,Tq:0.0092,hint:[72,25,13],best:[68,28]},
+{name:'Камінь і ряска',lesson:'Ряска теж гасить хвилю, але її не пересунеш. Камінь можна.',pond:[60,60,55,51],reeds:1,base:30,weeds:[[50,66,10]],lilies:[[89,56],[30,66],[79,28]],quiet:[[54,48]],stone:[43,25,8],stoneBest:[61,61],T:0.0287,Tq:0.0186,hint:[64,81,13],best:[60,84]},
+{name:'Три гості',lesson:'Три латаття і дві жабки. Торкніться жабок: луна покаже, яку з них камінь має закрити.',pond:[60,60,56,53],reeds:1,base:30,lilies:[[88,81],[83,28],[53,46]],quiet:[[103,52],[75,59]],stone:[34,25,8],stoneBest:[61,61],T:0.032,Tq:0.0307,hint:[20,57,13],best:[16,60]},
+{name:'Камінь у каналі',lesson:'Канал несе хвилю далеко. Камінь може його перекрити або лишити вузький прохід.',pond:[60,60,55,52],reeds:1,base:30,walls:[[46,50,106,50,2.2],[46,70,106,70,2.2]],lilies:[[83,28],[50,25]],quiet:[[36,60]],stone:[70,34,8],stoneBest:[43,43],T:0.0662,Tq:0.0116,hint:[80,41,13],best:[76,44]},
+{name:'Камінь у чаші',lesson:'Береги кам\u2019яні: хвиля приходить до жабки з усіх боків. Прикрийте її від найсильнішої.',pond:[60,60,52,52],base:30,lilies:[[49,58],[77,50]],quiet:[[91,83]],stone:[43,25,8],stoneBest:[70,79],T:0.0815,Tq:0.0467,hint:[56,77,13],best:[52,80]},
+{name:'Камінь і лінза',lesson:'Кругла мілина збирає хвилю в точку. Камінь може стати перед лінзою або за нею.',pond:[60,60,54,56],reeds:1,base:30,bars:[[60,60,0.9,200]],lilies:[[63,28],[83,57]],quiet:[[23,78]],stone:[52,16,7],stoneBest:[43,70],T:0.0824,Tq:0.0297,hint:[88,33,13],best:[84,36]},
+{name:'Тихий берег',lesson:'Три латаття, дві жабки, мілина, ряска, скеля і ваш камінь. Спершу питайте луну, потім рухайте камінь.',pond:[60,60,56,55],reeds:1,base:30,rocks:[[40,42,7]],bars:[[86,80,0.9,200]],weeds:[[78,34,9]],lilies:[[90,44],[65,80],[26,49]],quiet:[[21,78],[100,73]],stone:[52,16,8],stoneBest:[34,70],T:0.058,Tq:0.0557,hint:[52,65,13],best:[48,68]},
+{name:'Дві краплі',lesson:'Це латаття велике: однієї краплі замало. Киньте дві на однаковій відстані від нього: хвилі прийдуть разом і складуться.',pond:[60,60,55,51],reeds:1,base:30,lilies:[[60,60]],drops:2,T:0.184,hint:[52,45,13],best:[48,48],best2:[72,48]},
+{name:'Дзеркало',lesson:'Двом лататтям треба по дві хвилі. Проведіть подумки лінію через обидва: краплі по різні боки від неї, як у дзеркалі, рівновіддалені від кожного.',pond:[60,60,55,51],reeds:1,base:30,lilies:[[36,52],[94,56]],drops:2,T:0.1003,hint:[84,37,13],best:[80,40],best2:[80,64]},
+{name:'По різні боки',lesson:'Стіна ділить ставок навпіл. Кожній половині потрібна своя крапля.',pond:[60,60,55,52],reeds:1,base:30,walls:[[60,4,60,116,2.2]],lilies:[[74,48],[47,56],[49,84]],drops:2,T:0.0897,hint:[60,37,13],best:[56,40],best2:[88,40]},
+{name:'Троє',lesson:'Три латаття і дві краплі. Комусь вистачить однієї хвилі, а комусь потрібні обидві.',pond:[60,60,55,52],reeds:1,base:30,lilies:[[55,66],[97,60],[31,51]],drops:2,T:0.0898,hint:[76,29,13],best:[72,32],best2:[64,80]},
+{name:'Мілина і яма',lesson:'Ліворуч мілина, де хвиля росте й бариться. Праворуч яма, де вона біжить швидше.',pond:[60,60,55,51],reeds:1,base:30,bars:[[36,60,0.9,200],[84,60,-1,240]],lilies:[[57,82],[81,92],[78,36]],drops:2,T:0.0953,hint:[92,53,13],best:[88,56],best2:[96,80]},
+{name:'Дві краплі й жабка',lesson:'Де дві хвилі зустрінуться одночасно, там вода найвища. Нехай це буде не біля жабки.',pond:[60,60,55,51],reeds:1,base:30,lilies:[[54,38],[64,83]],quiet:[[92,55]],drops:2,T:0.0928,Tq:0.0677,hint:[44,45,13],best:[40,48],best2:[24,64]},
+{name:'Скеля посередині',lesson:'Велика скеля стоїть посеред ставка. Одна крапля її не обійде.',pond:[60,60,55,51],reeds:1,base:30,rocks:[[60,60,12]],lilies:[[96,79],[24,52],[72,35]],drops:2,T:0.0889,hint:[44,45,13],best:[40,48],best2:[104,56]},
+{name:'Два фокуси',lesson:'У довгому кам\u2019яному ставку відбиті хвилі теж складаються. Дві краплі й береги разом дадуть чотири хвилі.',pond:[60,60,57,38],base:30,lilies:[[36,73],[68,37]],drops:2,T:0.1409,hint:[100,37,13],best:[96,40],best2:[32,48]},
+{name:'Навколо острова',lesson:'Хвилі двох крапель обходять острів із двох боків.',pond:[60,60,56,54],base:30,lands:[[60,60,14]],lilies:[[103,59],[22,58],[51,101]],drops:2,T:0.1123,hint:[28,77,13],best:[24,80],best2:[80,88]},
+{name:'Злива',lesson:'Чотири латаття, жабка, скелі, мілина, ряска і дві краплі.',pond:[60,60,56,55],reeds:1,base:30,rocks:[[46,46,7],[78,74,7]],bars:[[40,82,0.9,200]],weeds:[[80,40,9]],lilies:[[35,73],[89,58],[66,92],[38,23]],quiet:[[96,84]],drops:2,T:0.0714,Tq:0.0335,hint:[60,37,13],best:[56,40],best2:[56,72]}];
+// the same ponds in English: name, lesson
+const EN_TUNE={'«Щедрик»':'“Carol of the Bells”','мотив Бетховена':'Beethoven’s motif','«Оду до радості»':'the “Ode to Joy”','ритм дзвіночків':'the rhythm of the bells','«Брате Якове»':'“Frère Jacques”','«Мерехти, зіронько»':'“Twinkle, Twinkle”','«З днем народження»':'“Happy Birthday”'};
+const EN=[
+['First drop','Tap the water: a drop falls, and its wave opens the lily. The closer the drop, the higher the wave.'],
+['Distance','The farther a wave runs, the lower it gets. Waves work both ways: from where a lily’s own ripple would reach you, your drop reaches the lily. Watch the echoes and find where they overlap.'],
+['The stone','A stone blocks the wave and leaves calm water behind it. Place the drop so that no lily hides behind the stone.'],
+['Duckweed','Duckweed on the surface damps the wave. Find a spot whose wave goes around the green patch.'],
+['The shoal','The bright bottom is a shoal. Above it the wave slows down and grows, like a tsunami near the shore. A lily on a shoal is happy with a wave from far away.'],
+['Carol','Each lily is a note, and the wave plays them one after another. Find the spot from which one drop plays “Carol of the Bells”: pink, yellow, pink again, blue.'],
+['The gap','Through a narrow gap the wave comes out as a new circle, as if another drop had fallen there. That is how it gets behind the wall.'],
+['The lens','A shoal bends the wave the way a lens bends light. A round shoal gathers the wave into one point behind it.'],
+['The pond','Now everything at once: distance, stones, shoals, duckweed and rocky shores. One drop, four lilies.'],
+['Reflection','Reeds soaked the wave up; a rocky shore sends it back. In a long pond the reflected waves meet again at one point at the other end. This lily is big: one drop from nearby is not enough.'],
+['Fate knocks','Three equal notes and a lower one: Beethoven’s Fifth begins like this. The three blue lilies sound evenly one after another, the violet one last.'],
+['Ode behind a wall','The start of the “Ode to Joy”: two green notes, an orange one, a blue one. Two hide behind a wall, and the wave gets to them only through the gap.'],
+['The canal','Between two walls the wave has nowhere to spread, so it hardly weakens. The canal carries it to the far lily.'],
+['Carol over a shoal','“Carol of the Bells” again, with a shoal in the middle. The wave slows down above it, so the note beyond is late.'],
+['Three shoals','Three lilies stand on shoals, one in deep water. Remember: over a shoal the wave grows by itself.'],
+['Two gaps','The wall has two gaps, and each sends out its own wave. Find the spot that feeds both sides of the wall.'],
+['The elbow','The canal turns a corner, and the wave turns with it.'],
+['Ellipse and duckweed','Duckweed closes the straight way. Yet the rocky shore of a long pond still gathers the wave into one point.'],
+['Carol and the rock','A rock stands in the way of one note. The wave goes around it, but the detour is longer, and the note comes later.'],
+['Pleso','Rocky shores and islands send the wave back, shoals bend it, duckweed damps it. No easy spot here: look for where the waves add up.'],
+['Frère Jacques','The dark water is a deep pit. The wave runs faster over it, so the note beyond the pit sounds earlier than you would think.'],
+['Double lens','Two shoals in a row: the first gathers the wave, the second passes it on.'],
+['Little star','The start of “Twinkle, Twinkle”: two red notes, then two blue ones. The blue ones hide behind a wall, and past the gap there is a deep pit.'],
+['The maze','Three walls cut the pond into corridors. The wave runs through all of them if it starts at the right end.'],
+['Stone bowl','A round rocky pond without reeds. Whatever reaches the shore comes back.'],
+['Carol and two waters','One note stands beyond a shoal, another beyond a pit: the first is late, the second is early.'],
+['Islands','Two islands, a rock and duckweed. The islands’ rocky shores reflect the wave too.'],
+['The ridge','A long shallow ridge lies under water. The wave follows it like a canal.'],
+['Happy Birthday','Four notes, the first two almost together. A rock and a pit stand in the way.'],
+['The great pond','The biggest pond: an island, rocks, walls, a shoal, a pit and duckweed. One drop, four lilies.'],
+['Quiet frog','A frog sleeps on a leaf. Open the lilies without waking it: the wave near the frog must stay low. Behind a stone the water is calm.'],
+['Frog in the weeds','The frog hides behind duckweed, and duckweed damps the wave. Keep the weeds between the drop and the frog.'],
+['Frog behind a wall','The frog sleeps behind a wall. The wave goes around the ends but grows weaker.'],
+['Frog on a shoal','The frog sleeps on a shoal, where waves grow. Keep the drop as far from it as you can.'],
+['Ode for six','Six notes of the “Ode to Joy”. The row above shows the order and the rhythm.'],
+['Frog in focus','A big lily stands in the focus of a rocky pond, and a frog sleeps in the middle.'],
+['Two frogs','Two frogs and three lilies. The stone in the middle does not shield everyone.'],
+['Frog island','An island in a rocky pond. The wave goes around both sides and meets behind it.'],
+['Canal and frogs','The canal carries the wave far. Frogs sleep on both sides of it.'],
+['Frère Jacques goes on','Six notes of “Frère Jacques”. A pit hurries the wave, a rock holds it back.'],
+['Frog behind a lens','The shoal gathers the wave into a point. The frogs sleep just beside it.'],
+['Pit and frogs','A deep pit bends the wave outward. A rock shields one of the frogs.'],
+['Maze with frogs','Two frogs sleep in the corridors of the maze.'],
+['Star for six','Six notes of “Twinkle, Twinkle”, with a shoal in the way.'],
+['Bowl with a frog','In the stone bowl the wave returns again and again. The frog has to sleep through every echo.'],
+['Ridge and frogs','An underwater ridge leads the wave to a far lily, past two frogs.'],
+['Carol twice','The motif of “Carol of the Bells” starts again. A rock delays one of the notes.'],
+['Little bells','All six notes are the same; only the rhythm counts: three notes, a pause, three more. Three hide behind a wall.'],
+['Ode on the water','The “Ode to Joy” again, but with a shoal, a pit and a rock on the way.'],
+['Quiet water','The last pond: four lilies, two frogs and everything you have seen.'],
+['Your stone','The stone in the golden ring is yours: drag it. The water behind it is calmer. Put it between the drop and the frog.'],
+['One shadow for two','Two frogs, one stone. Find a spot for the drop where one shadow covers both, or the second is far enough anyway.'],
+['Stone and shoal','Over the shoal the wave grows. A stone in front of the shoal keeps it low.'],
+['Two gaps, one stone','The wall has two gaps. A stone can plug one of them.'],
+['Stone and weeds','Duckweed damps the wave too, but it stays where it is. The stone does not.'],
+['Three guests','Three lilies and two frogs. Tap the frogs: the echo shows which one needs the stone.'],
+['Stone in the canal','The canal carries the wave far. The stone can close it, or leave a narrow passage.'],
+['Stone in the bowl','The shores are rocky: the wave comes at the frog from every side. Shield it from the strongest one.'],
+['Stone and lens','The round shoal gathers the wave into a point. The stone can stand before the lens or behind it.'],
+['Quiet shore','Three lilies, two frogs, a shoal, weeds, a rock and your stone. Ask the echo first, then move the stone.'],
+['Two drops','This lily is big: one drop is not enough. Place two at the same distance from it: the waves arrive together and add up.'],
+['The mirror','Two lilies, and each needs two waves. Imagine a line through both: drops mirrored across it are equally far from each.'],
+['On either side','A wall splits the pond in two. Each half needs a drop of its own.'],
+['Three of them','Three lilies and two drops. Some are happy with one wave, some need both.'],
+['Shoal and pit','On the left a shoal, where the wave grows and lingers. On the right a pit, where it runs faster.'],
+['Two drops and a frog','Where two waves meet at the same moment, the water is highest. Let that not be near the frog.'],
+['The rock in the middle','A big rock stands in the middle of the pond. One drop cannot get around it.'],
+['Two foci','In a long rocky pond the reflected waves add up too. Two drops and the shores make four waves.'],
+['Around the island','The waves of two drops go around the island from both sides.'],
+['The shower','Four lilies, a frog, rocks, a shoal, weeds and two drops.'],
+];
 const $=id=>document.getElementById(id);
 const stage=$('stage'),glc=$('gl'),ov=$('ov'),g=ov.getContext('2d'),finEl=$('fin'),card=$('card');
 const gl=glc.getContext('webgl2',{antialias:false});
 const say=t=>$('msg').textContent=t;
-const SPEED=150,LAST=LEVELS.length-1;
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let lang=store.get('pleso-lang')||((navigator.language||'').startsWith('uk')?'uk':'en');
+const tr=(uk,en)=>lang==='uk'?uk:en,nameOf=i=>tr(LEVELS[i].name,EN[i][0]),lessonOf=i=>tr(LEVELS[i].lesson,EN[i][1]),tuneOf=t=>tr(t.title,EN_TUNE[t.title]);
+// the order the ponds are played in: levels keep their number in the list (and so their saved progress), chapters only arrange them
+const CH=[[0,'Ранок','Morning'],[5,'Свій камінь','Your own stone'],[1,'Полудень','Noon'],[6,'Дві краплі','Two drops'],[2,'Прохолодний день','A cool day'],[3,'Сонні жабки','Sleeping frogs'],[4,'Ніч','Night']].filter(c=>c[0]*10<LEVELS.length);
+const ORDER=CH.flatMap(c=>Array.from({length:10},(_,k)=>c[0]*10+k)),posOf=i=>ORDER.indexOf(i),moodOf=i=>MOODS[[0,1,2,3,4,3,1][Math.floor(i/10)]];
+const SPEED=150,LAST=ORDER[ORDER.length-1];
 // every ten ponds have their own hour, and the last ten lie under the moon: the sun stands elsewhere, so shadows and glints move, and the light changes colour
 const MOODS=[{sun:[-.45,-.55,.7],tint:[1,1,1]},{sun:[.5,-.45,.62],tint:[1.03,1,.93]},{sun:[-.25,.55,.72],tint:[.93,.97,1.02],cloudy:1},{sun:[.62,.28,.55],tint:[1.06,.96,.86]},{sun:[-.35,.4,.62],tint:[.68,.76,.98],night:1}];
 let lvI=0,T=0.068,state='card',tries=0,marks=[],splash=null,hintLv=0,acc=0,last=performance.now(),size=600;
@@ -403,7 +541,7 @@ let hover=null,isDown=false,tt=null,ttKey='',lastRes=null,stars=0,lastJ=null;
 const PITCH={466.16:'#ff8fc0',440:'#ffd95a',392:'#6fc3ff',311.13:'#c79bff',261.63:'#ff7b6b',293.66:'#5fe0d0',329.63:'#8fe08a',349.23:'#ffab5e'};
 function note(f,t0){tone(f,t0||0,1.2,0.13);tone(f*2,t0||0,0.6,0.03)}
 function listen(){const t=LEVELS[lvI].tune;if(!t)return;t.f.forEach((f,i)=>note(f,t.on[i]*t.unit/SPEED))}
-const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let firstSet=new Set((store.get('pleso-first')||'').split(',').filter(Boolean).map(Number));
 let doneSet=new Set((store.get('pleso-done2')||'').split(',').filter(Boolean).map(Number));
 let muted=store.get('pleso-mute')==='1',AC=null;
 function au(){if(muted)return null;if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C()}if(AC.state==='suspended')AC.resume();return AC}
@@ -411,15 +549,15 @@ function tone(f,t0,dur,vol,type){const a=au();if(!a)return;const t=a.currentTime
 function plop(){const a=au();if(!a)return;const t=a.currentTime,o=a.createOscillator(),gn=a.createGain();o.frequency.setValueAtTime(540,t);o.frequency.exponentialRampToValueAtTime(105,t+0.17);gn.gain.setValueAtTime(0.0001,t);gn.gain.exponentialRampToValueAtTime(0.3,t+0.012);gn.gain.exponentialRampToValueAtTime(0.0001,t+0.32);o.connect(gn);gn.connect(a.destination);o.start(t);o.stop(t+0.35)}
 const NOTES=[523.25,659.25,783.99,987.77];
 // night ponds: crickets chirp quietly, a few trills now and then, never on the card
-let crickT=0;function crickets(dt){if(muted||!MOODS[Math.floor(lvI/10)%MOODS.length].night||state==='card'||!AC)return;crickT-=dt;if(crickT>0)return;crickT=0.6+Math.random()*1.8;const f=4200+Math.random()*900,n=3+Math.floor(Math.random()*3);for(let k=0;k<n;k++)tone(f,k*0.07,0.045,0.012)}
+let crickT=0;function crickets(dt){if(muted||!moodOf(lvI).night||state==='card'||!AC)return;crickT-=dt;if(crickT>0)return;crickT=0.6+Math.random()*1.8;const f=4200+Math.random()*900,n=3+Math.floor(Math.random()*3);for(let k=0;k<n;k++)tone(f,k*0.07,0.045,0.012)}
 // the same plop slowed down for the replay: an octave lower and four times longer, as a slow-motion film would play it
 function plopSlow(){const a=au();if(!a)return;const t=a.currentTime,o=a.createOscillator(),gn=a.createGain();o.frequency.setValueAtTime(270,t);o.frequency.exponentialRampToValueAtTime(52,t+0.7);gn.gain.setValueAtTime(0.0001,t);gn.gain.exponentialRampToValueAtTime(0.32,t+0.05);gn.gain.exponentialRampToValueAtTime(0.0001,t+1.3);o.connect(gn);gn.connect(a.destination);o.start(t);o.stop(t+1.35)}
 function chime(k){tone(NOTES[k%4],0,1.3,0.11);tone(NOTES[k%4]*2,0,0.7,0.035)}
-function sndLabel(){$('snd').textContent=muted?'Звук вимкнено':'Звук увімкнено'}
+function sndLabel(){$('snd').textContent=muted?tr('Звук вимкнено','Sound off'):tr('Звук увімкнено','Sound on')}
 function resize(){const css=Math.max(240,Math.min(innerWidth-24,innerHeight-(innerWidth<600?330:190),900)),dpr=Math.min(devicePixelRatio||1,2);stage.style.width=stage.style.height=css+'px';size=Math.round(css*dpr);glc.width=glc.height=ov.width=ov.height=size;if(gl)gl.viewport(0,0,size,size)}
 addEventListener('resize',resize);resize();
 let prog,U_={},tex;
-if(!gl){say('Цей браузер не підтримує WebGL2, тому воду показати не можна.')}else{
+if(!gl){say(tr('Цей браузер не підтримує WebGL2, тому воду показати не можна.','This browser has no WebGL2, so the water cannot be shown.'))}else{
 const sh=(t,src)=>{const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(s));return s};
 prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,'#version 300 es\nout vec2 v;void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2))*2.-1.;v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}'));
 gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,$('fs').textContent));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))console.error(gl.getProgramInfoLog(prog));gl.useProgram(prog);
@@ -427,45 +565,107 @@ for(const n of['uT','uB','uF','uTilt','uFin','uCP','uCT','uUp','uPond','uLand','
 tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texStorage2D(gl.TEXTURE_2D,1,gl.R16F,N,N);
 gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
 gl.bindVertexArray(gl.createVertexArray())}
-const lvs=$('lvs');LEVELS.forEach((L,k)=>{const b=document.createElement('button');b.className='lv';b.textContent=k+1;b.title=L.name;b.onclick=()=>setLevel(k);lvs.appendChild(b)});
-function paintLv(){document.querySelectorAll('.lv').forEach((b,k)=>{b.classList.toggle('cur',k===lvI);b.classList.toggle('done',doneSet.has(k))})}
-function setLevel(i){lvI=i;const L=LEVELS[i];buildLevel(L);T=L.T;tries=0;marks=[];hintLv=0;lastRes=null;$('tries').textContent=0;store.set('pleso-level2',i);
-paintLv();$('lvname').textContent=(i+1)+'. '+L.name;
+function menu(on){if(on){const b=$('mbody');b.textContent='';CH.forEach(c=>{const h=document.createElement('h3'),sp=document.createElement('span'),d=document.createElement('div');h.textContent=tr(c[1],c[2]);let n=0;d.className='g';
+for(let k=0;k<10;k++){const i=c[0]*10+k,q=document.createElement('button');q.className='lv'+(i===lvI?' cur':'')+(doneSet.has(i)?' done':'')+(firstSet.has(i)?' first':'');if(doneSet.has(i))n++;q.textContent=posOf(i)+1;q.title=nameOf(i);q.setAttribute('aria-label',(posOf(i)+1)+'. '+nameOf(i));q.onclick=()=>{menu(0);setLevel(i)};d.appendChild(q)}
+sp.textContent=n+' / 10';h.appendChild(sp);b.append(h,d)});$('mname').textContent=tr('Ставки','Ponds')}$('menu').classList.toggle('on',!!on)}
+function btn(id,text,key){const b=$(id);b.textContent=text;if(key){const k=document.createElement('kbd');k.textContent=key;b.appendChild(k)}}
+function paintText(){document.documentElement.lang=lang;document.title=tr('Pleso: одна крапля','Pleso: one drop');btn('lang',lang==='uk'?'English':'Українська');btn('ponds',tr('Ставки','Ponds'));btn('mclose',tr('Закрити','Close'));btn('listen',tr('Мелодія','Melody'),'M');btn('clisten',tr('Послухати','Listen'));btn('cgo',tr('Почати','Start'));btn('hint',tr('Підказка','Hint'),'H');btn('again',tr('Ще раз','Again'),'R');btn('next',lvI===LAST?tr('З початку','From the start'):tr('Далі','Next'),'N');
+$('rep').textContent=tr('ПОВТОР · дотик пропускає','REPLAY · tap to skip');sndLabel();const L=LEVELS[lvI];$('lvname').textContent=(posOf(lvI)+1)+'. '+nameOf(lvI);const c=CH.find(c=>c[0]===Math.floor(lvI/10));
+$('cnum').textContent=tr('РІВЕНЬ ','POND ')+(posOf(lvI)+1)+tr(' З ',' OF ')+ORDER.length+' · '+tr(c[1],c[2]).toUpperCase();$('cname').textContent=nameOf(lvI);$('ctext').textContent=lessonOf(lvI);subText()}
+function subText(){const L=LEVELS[lvI],n=echoLeft();$('sub').textContent=tr('Спроб: ','Tries: ')+tries+'. '+(L.tune?tr('Ведіть по воді: рядок «буде» показує, коли прозвучить кожна нота.','Move over the water: the “will be” row shows when each note will sound.'):tr('Луна: торкніться латаття','Echo: tap a lily')+(QS.length?tr(' або жабки',' or a frog'):'')+tr(', і побачите, звідки до нього дістане крапля. ',' to see where a drop can reach it from. ')+(n>99?'':tr('Лишилося: ','Left: ')+n+'.'))}
+function paintLv(){if($('menu').classList.contains('on'))menu(1)}
+function setLevel(i){lvI=i;const L=LEVELS[i];buildLevel(L,L.stone?L.stone.slice():null);T=L.T;tries=0;marks=[];hintLv=0;lastRes=null;echoes=[];auto=null;store.set('pleso-level2',i);
+paintLv();paintText();
 if(gl){gl.uniform4f(U_.uPond,...L.pond);const ld=new Float32Array([-999,-999,0,-999,-999,0]);(L.lands||[]).forEach((a,k)=>ld.set(a,k*3));gl.uniform3fv(U_.uLand,ld);
-const rk=new Float32Array([-999,-999,0,-999,-999,0,-999,-999,0]);(L.rocks||[]).forEach((a,k)=>rk.set([a[0]+.5,a[1]+.5,a[2]],k*3));gl.uniform3fv(U_.uRock,rk);
+paintRocks();
 const br=new Float32Array([0,0,0,1,0,0,0,1,0,0,0,1,0,0,0,1]);(L.bars||[]).forEach((a,k)=>br.set(a,k*4));gl.uniform4fv(U_.uBar,br);gl.uniform1f(U_.uBase,L.base);
-gl.uniform1f(U_.uReed,L.reeds?1:0);gl.uniform1f(U_.uNeed,2.2+3.4*Math.sqrt(L.T/0.18));{const m=MOODS[Math.floor(lvI/10)%MOODS.length];gl.uniform3fv(U_.uSun,m.sun);gl.uniform3fv(U_.uTint,m.tint);gl.uniform1f(U_.uNight,m.night?1:0);gl.uniform1f(U_.uCloudy,m.cloudy?1:0)}const wd=new Float32Array([-999,-999,0,-999,-999,0]);(L.weeds||[]).forEach((a,k)=>wd.set([a[0]+.5,a[1]+.5,a[2]],k*3));gl.uniform3fv(U_.uWeed,wd);
+gl.uniform1f(U_.uReed,L.reeds?1:0);gl.uniform1f(U_.uNeed,2.2+3.4*Math.sqrt(L.T/0.18));{const m=moodOf(lvI);gl.uniform3fv(U_.uSun,m.sun);gl.uniform3fv(U_.uTint,m.tint);gl.uniform1f(U_.uNight,m.night?1:0);gl.uniform1f(U_.uCloudy,m.cloudy?1:0)}const wd=new Float32Array([-999,-999,0,-999,-999,0]);(L.weeds||[]).forEach((a,k)=>wd.set([a[0]+.5,a[1]+.5,a[2]],k*3));gl.uniform3fv(U_.uWeed,wd);
 const wl=new Float32Array(16).fill(-999);(L.walls||[]).forEach((a,k)=>wl.set([a[0]+.5,a[1]+.5,a[2]+.5,a[3]+.5],k*4));gl.uniform4fv(U_.uWall,wl);gl.uniform1f(U_.uWallW,L.walls?L.walls[0][4]:1)}
 $('listen').style.display=$('clisten').style.display=L.tune?'inline-block':'none';
-seed();reset();if(L.nocard){state='idle';card.classList.remove('on');idleText()}else{state='card';$('cnum').textContent='РІВЕНЬ '+(i+1)+' З '+LEVELS.length+' · '+['РАНОК','ПОЛУДЕНЬ','ПРОХОЛОДНИЙ ДЕНЬ','ПООБІДДЯ','НІЧ'][Math.floor(i/10)%5];$('cname').textContent=L.name;$('ctext').textContent=L.lesson;card.classList.add('on')}}
-function begin(){if(state!=='card')return;card.classList.remove('on');state='idle';idleText()}
-function idleText(){if(LEVELS[lvI].tune){say('Знайдіть місце, звідки хвиля торкнеться латать у порядку мелодії. Порядок кольорів і ритм показано вгорі в рядку «треба».');return}say(lvI===0&&!tries?'Торкніться води біля латаття: упаде крапля, і хвиля його розкриє.':'Киньте одну краплю. Що вища хвиля дійде до латаття, то ширше воно розкриється. Розкрийте всі до пунктирної межі.')}
-function reset(){simReset();if(state!=='card')state='idle';splash=null;fall=null;spray=[];wasLit=[0,0,0,0,0,0];bursts=[];litOrder=[];closing=false;phase='';camGoal=0;camDur=0.7;finGoal=0;tscale=1;dropAt=null;dropOn=0;dropT=-1;focGoal=0;foc=0;flyGoal=0;fly=0;leap=null;leapT=0;lastRes=null;lastJ=null;
+seed();reset();if(L.nocard){state='idle';card.classList.remove('on');idleText()}else{state='card';card.classList.add('on')}}
+function paintRocks(){if(!gl)return;const rk=new Float32Array([-999,-999,0,-999,-999,0,-999,-999,0]);(LV.rocks||[]).concat(STONE?[STONE]:[]).forEach((a,k)=>rk.set([a[0]+.5,a[1]+.5,a[2]],k*3));gl.uniform3fv(U_.uRock,rk)}
+function begin(){if(state!=='card')return;if(AUTO[lvI]!=null)auto={t:0,k:0};card.classList.remove('on');state='idle';idleText()}
+function idleText(){const L=LEVELS[lvI];subText();
+if(L.tune){say(tr('Хвиля має торкнутися латать у порядку мелодії. Ведіть по воді: рядок «буде» показує ритм. Далі від латаття означає пізніше.','The wave must touch the lilies in the order of the melody. Move over the water: the “will be” row shows the rhythm. Farther from a lily means later.'));return}
+if(L.drops===2){say(plan?tr('Тепер друга крапля. Вони впадуть разом. Торкніться першої, щоб її прибрати.','Now the second drop. They fall together. Tap the first one to take it back.'):tr('Поставте дві краплі. Де хвилі зустрінуться одночасно, там вода підніметься вдвічі вище.','Place two drops. Where their waves meet at the same moment, the water rises twice as high.'));return}
+if(STONE){say(tr('Спершу пересуньте свій камінь: за ним буде тиша. Потім киньте краплю.','First move your stone: the water behind it stays calm. Then place the drop.'));return}
+say(lvI===0&&!tries?tr('Торкніться води біля латаття: упаде крапля, і хвиля його розкриє.','Tap the water near the lily: a drop falls, and its wave opens the flower.'):tr('Одна крапля має розкрити всі латаття до пунктирного кола. Не знаєте, звідки? Торкніться латаття: луна покаже.','One drop must open every lily up to its dotted circle. Not sure where from? Tap a lily: the echo will show you.'))}
+function reset(){simReset();if(state!=='card')state='idle';splash=null;fall=null;spray=[];plan=null;why=null;wasLit=[0,0,0,0,0,0];bursts=[];litOrder=[];closing=false;phase='';camGoal=0;camDur=0.7;finGoal=0;tscale=1;dropAt=null;dropOn=0;dropT=-1;focGoal=0;foc=0;flyGoal=0;fly=0;leap=null;leapT=0;lastRes=null;lastJ=null;
 stage.classList.remove('fin');finEl.classList.remove('on');$('rep').classList.remove('on');$('next').style.display='none';if(state==='idle'){idleText();if(hintLv)showHint()}}
-function showHint(){if(hintLv===1)say('Підказка 1: '+LEVELS[lvI].lesson);
-if(hintLv===2)say('Підказка 2: шукайте місце всередині жовтого кола.');
-if(hintLv>=3)say('Підказка 3: точне місце позначено жовтою цяткою.')}
+function showHint(){if(hintLv===1)say(tr('Підказка 1: ','Hint 1: ')+lessonOf(lvI));
+if(hintLv===2)say(tr('Підказка 2: шукайте місце всередині жовтого кола.','Hint 2: look inside the yellow circle.'));
+if(hintLv>=3)say(STONE?tr('Підказка 3: камінь на пунктирне коло, краплю на жовту цятку.','Hint 3: the stone goes on the dashed ring, the drop on the yellow dot.'):tr('Підказка 3: точне місце позначено жовтою цяткою.','Hint 3: the yellow dot marks the exact spot.'))}
 function hint(){if(state==='card')return;if(hintLv<3)hintLv++;if(state!=='idle')reset();showHint()}
-function startFall(x,y){fall={x,y,t:0};state='fall';say('Крапля падає…')}
-function drop(x,y){fall=null;spray=[];for(let k=0;k<16;k++){const a=Math.random()*6.283,v=18+Math.random()*30;spray.push({a,v,vz:8+Math.random()*6,done:0})}simDrop(x,y);dropAt=[x,y];state='run';tries++;$('tries').textContent=tries;marks.push({x,y,s:-1});splash={x,y,t:0};lastRes=null;say('Хвиля йде…');plop()}
+function startFall(x,y){fall={x,y,t:0};state='fall';say(tr('Крапля падає…','The drop is falling…'))}
+function drop(x,y){fall=null;spray=[];for(let k=0;k<16;k++){const a=Math.random()*6.283,v=18+Math.random()*30;spray.push({a,v,vz:8+Math.random()*6,done:0})}dropAt=[x,y];drops=plan&&plan[1]?plan:[[x,y]];plan=null;dropAll();state='run';tries++;subText();for(const[a,b]of drops)marks.push({x:a,y:b,s:-1});if(drops[1])ringlets.push({x:drops[1][0]+.5,y:drops[1][1]+.5,t:0,big:1});splash={x,y,t:0};lastRes=null;say(tr('Хвиля йде… Торкніться, щоб пришвидшити.','The wave is on its way… Tap to speed it up.'));plop()}
 function ring(x,y,amp){for(let j=-6;j<=6;j++)for(let i=-6;i<=6;i++){const X=x+i,Y=y+j;if(X<1||Y<1||X>=N-1||Y>=N-1||blk[Y*N+X])continue;const v=-amp*Math.exp(-(i*i+j*j)/6);U[Y*N+X]+=v;P[Y*N+X]+=v}}
-function score(){if(!marks.length)return;const m=marks[marks.length-1];if(LV.tune){const j=judge();m.s=j.ok?1:Math.max(0.2,0.95-j.err/70)}else m.s=woke()?0.5:Math.min(...MX)/T}
+function dropAll(){for(const[x,y]of drops)simDrop(x,y)}
+function score(){if(!marks.length)return;let v;if(LV.tune){const j=judge();v=j.ok?1:Math.max(0.2,0.95-j.err/70)}else v=woke()?0.5:Math.min(...MX)/T;for(const m of marks.slice(-drops.length))m.s=v}
 function win(){state='win';phase='A';finT=0;ringT=-1;theta=0;win.n=0;score();doneSet.add(lvI);store.set('pleso-done2',[...doneSet].join(','));paintLv();
-const n=BUOYS.length;$('fint').textContent=n===1?'Латаття розкрилося':n===2?'Обидва розкрилися':n===3?'Усі три розкрилися':n===4?'Усі чотири розкрилися':'Усі латаття розкрилися';
-$('fins').textContent=tries===1?'з першої спроби':'спроба № '+tries;if(lvI===LAST&&!LV.tune){$('fint').textContent='Усі п’ятдесят ставків';$('fins').textContent='плесо засинає'}
-if(LV.tune){$('fint').textContent='Ставок зіграв '+LV.tune.title;$('fins').textContent='★'.repeat(stars)+'☆'.repeat(3-stars)+(stars===3?'  ритм точний':stars===2?'  ритм майже точний':'  порядок правильний, ритм ще можна вирівняти')}
-say(LV.tune?'Мелодія прозвучала правильно.':'Хвиля підняла всі латаття до межі, і вони розкрилися.');$('next').style.display='inline-block';$('next').firstChild.textContent=lvI<LAST?'Далі':'З початку';
+const n=BUOYS.length;if(tries===1&&!hintLv){firstSet.add(lvI);store.set('pleso-first',[...firstSet].join(','))}
+$('fint').textContent=n===1?tr('Латаття розкрилося','The lily has opened'):n===2?tr('Обидва розкрилися','Both have opened'):n===3?tr('Усі три розкрилися','All three have opened'):n===4?tr('Усі чотири розкрилися','All four have opened'):tr('Усі латаття розкрилися','All the lilies have opened');
+$('fins').textContent=tries===1?tr('з першої спроби ★','on the first try ★'):tr('спроба № ','try no. ')+tries;if(lvI===LAST&&!LV.tune){$('fint').textContent=ORDER.length===70?tr('Усі сімдесят ставків','All seventy ponds'):tr('Усі ставки','All the ponds');$('fins').textContent=tr('плесо засинає','the water falls asleep')}
+if(LV.tune){$('fint').textContent=tr('Ставок зіграв ','The pond played ')+tuneOf(LV.tune);$('fins').textContent='★'.repeat(stars)+'☆'.repeat(3-stars)+(stars===3?tr('  ритм точний','  perfect rhythm'):stars===2?tr('  ритм майже точний','  almost perfect rhythm'):tr('  порядок правильний, ритм ще можна вирівняти','  right order, the rhythm could be tighter'))}
+say(LV.tune?tr('Мелодія прозвучала правильно.','The melody sounded right.'):tr('Хвиля підняла всі латаття до межі, і вони розкрилися.','The wave lifted every lily high enough, and they opened.'));$('next').style.display='inline-block';
 if(!LV.tune)[0,2,3].forEach((k,j)=>tone(NOTES[k]/2,0.25+j*0.09,1.6,0.07))}
-function next(){setLevel(lvI<LAST?lvI+1:0)}
+function next(){setLevel(ORDER[(posOf(lvI)+1)%ORDER.length])}
 const DIRS=[];for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){if(!dx&&!dy)continue;const gcd=(a,b)=>b?gcd(b,a%b):a;if(gcd(Math.abs(dx),Math.abs(dy))!==1)continue;DIRS.push([dx,dy,Math.hypot(dx,dy)])}
-function travel(sx,sy){const d=new Float64Array(N*N).fill(1e9),hp=[],hk=[];const push=(i,k)=>{let n=hp.length;hp.push(i);hk.push(k);while(n>0){const p=(n-1)>>1;if(hk[p]<=k)break;hp[n]=hp[p];hk[n]=hk[p];n=p}hp[n]=i;hk[n]=k};
+function travel(sx,sy){const d=new Float64Array(N*N).fill(1e9),par=d.par=new Int32Array(N*N).fill(-1),hp=[],hk=[];const push=(i,k)=>{let n=hp.length;hp.push(i);hk.push(k);while(n>0){const p=(n-1)>>1;if(hk[p]<=k)break;hp[n]=hp[p];hk[n]=hk[p];n=p}hp[n]=i;hk[n]=k};
 const pop=()=>{const ti=hp[0],tk=hk[0],li=hp.pop(),lk=hk.pop(),len=hp.length;if(len){let n=0;for(;;){let c=n*2+1;if(c>=len)break;if(c+1<len&&hk[c+1]<hk[c])c++;if(hk[c]>=lk)break;hp[n]=hp[c];hk[n]=hk[c];n=c}hp[n]=li;hk[n]=lk}return[ti,tk]};
 d[sy*N+sx]=0;push(sy*N+sx,0);while(hp.length){const[i,k]=pop();if(k>d[i])continue;if(k>265)break;const x=i%N,y=(i-x)/N;
 for(const[dx,dy,len]of DIRS){const X=x+dx,Y=y+dy;if(X<1||Y<1||X>=N-1||Y>=N-1)continue;const j=Y*N+X;if(blk[j])continue;let ok=1,cs=c2[i]+c2[j],cn=2;const m=Math.max(Math.abs(dx),Math.abs(dy));for(let q=1;q<m;q++){const mi=Math.round(y+dy*q/m)*N+Math.round(x+dx*q/m);if(blk[mi]){ok=0;break}cs+=c2[mi];cn++}if(!ok)continue;
-const nk=k+len/Math.sqrt(cs/cn);if(nk<d[j]){d[j]=nk;push(j,nk)}}}return d}
+const nk=k+len/Math.sqrt(cs/cn);if(nk<d[j]){d[j]=nk;par[j]=i;push(j,nk)}}}return d}
 function contour(d,lv,K){const p=new Path2D();for(let y=1;y<N-2;y++)for(let x=1;x<N-2;x++){const i=y*N+x,a=d[i],b=d[i+1],c=d[i+N+1],e=d[i+N];if(a>1e8||b>1e8||c>1e8||e>1e8)continue;const lo=Math.min(a,b,c,e);if(lo>lv||Math.max(a,b,c,e)<lv)continue;const pts=[];
 if((a<lv)!==(b<lv))pts.push(x+(lv-a)/(b-a),y);if((b<lv)!==(c<lv))pts.push(x+1,y+(lv-b)/(c-b));if((e<lv)!==(c<lv))pts.push(x+(lv-e)/(c-e),y+1);if((a<lv)!==(e<lv))pts.push(x,y+(lv-a)/(e-a));
 for(let q=0;q+3<pts.length;q+=4){p.moveTo((pts[q]+.5)*K,(pts[q+1]+.5)*K);p.lineTo((pts[q+2]+.5)*K,(pts[q+3]+.5)*K)}}return p}
+// The plan: what a player can know before the drop. Three drawings, all computed from the same water the level runs on.
+//  1. Paths: the quickest way from the drop to each lily; a wave bends around stones, through gaps and over shoals, and so does the line.
+//  2. Echo: tap a lily and its own ripple runs out. The coloured water is every spot a drop opens that lily from (around a frog: every spot that wakes it).
+//  3. Why: after a miss the weakest lily is marked, and the same drop is replayed unseen without the weeds, the stones or the walls to find what robbed the wave.
+const ECOL=['255,214,107','120,214,255','255,150,205','180,240,130','205,170,255','255,175,115'],QCOL='255,96,80',AUTO={1:1,50:1,60:1};
+let echoes=[],auto=null,plan=null,drops=[[60,60]],why=null,dragS=false,dragBad=false,misses=0;
+function echoLeft(){const L=LEVELS[lvI];if(Math.floor(lvI/10)===0||AUTO[lvI]!=null)return 999;return Math.max(1,L.lilies.length+(L.quiet||[]).length-1)+tries-echoes.length}
+function echoAt(x,y){let b=null,bd=7.5;BUOYS.forEach((p,k)=>{const d=Math.hypot(p[0]-x,p[1]-y);if(d<bd){bd=d;b={x:p[0],y:p[1],k,q:0}}});QS.forEach((p,k)=>{const d=Math.hypot(p[0]-x,p[1]-y);if(d<bd){bd=d;b={x:p[0],y:p[1],k,q:1}}});return b}
+function echoGo(b){if(echoes.some(e=>e.k===b.k&&e.q===b.q))return;if(echoLeft()<1){say(tr('Луни скінчилися. Решту продумайте самі: після кожного промаху додається ще одна.','No echoes left. Work out the rest yourself: every miss gives one more.'));return}
+echoes.push({...b,run:echoNew(b.x,b.y),tt:travel(b.x,b.y),age:0});subText();
+say(b.q?tr('Луна від жабки: червона вода — місця, звідки крапля її розбудить.','The frog’s echo: from the red water a drop would wake it.'):LEVELS[lvI].drops===2?tr('Луна від латаття: кільця — рівні відстані. Дві краплі на одному кільці зійдуться тут одночасно.','The lily’s echo: each ring is one distance. Two drops on the same ring meet here at the same moment.'):tr('Луна від латаття: з кольорової води крапля його розкриє. Де зони всіх латать перетнуться, туди й кидайте.','The lily’s echo: a drop in the coloured water opens it. Where the zones of all the lilies overlap is the place.'))}
+function echoRedo(){for(const e of echoes){e.run=echoNew(e.x,e.y);e.tt=travel(e.x,e.y);e.img=null;e.path=null;e.age=0}}
+function echoLimit(e){return e.q?LV.Tq:LV.T*(LV.drops===2?.5:1)}
+function echoDone(e){const M=e.run.m,F=e.F=new Float64Array(N*N),c=document.createElement('canvas');c.width=c.height=N;const cx=c.getContext('2d'),im=cx.createImageData(N,N),lim=echoLimit(e),col=(e.q?QCOL:ECOL[e.k%6]).split(',');
+for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,X=Math.min(N-6,Math.max(3,x)),Y=Math.min(N-6,Math.max(3,y)),a=Math.floor(X/3)*3,b=Math.floor(Y/3)*3,u=(X-a)/3,v=(Y-b)/3;
+const f=(M[b*N+a]*(1-u)+M[b*N+a+3]*u)*(1-v)+(M[(b+3)*N+a]*(1-u)+M[(b+3)*N+a+3]*u)*v;F[i]=blk[i]?1e9:f;if(!blk[i]&&f>=lim){im.data[i*4]=col[0];im.data[i*4+1]=col[1];im.data[i*4+2]=col[2];im.data[i*4+3]=e.q&&(x+y)%6<3?105:52}}
+cx.putImageData(im,0,0);e.img=c;e.run=null;e.age=0}
+// the echo is computed a slice per frame, so the ring that runs out of the lily is the calculation itself
+function echoStep(dt){for(const e of echoes){e.age+=dt;if(!e.run)continue;const t0=performance.now();for(let k=0;k<30&&e.run.n<STEPS&&performance.now()-t0<14;k++){echoTick(e.run);if(e.run.n>14)echoRead(e.run,3)}if(e.run.n>=STEPS)echoDone(e);return}
+if(auto&&state==='idle'){auto.t+=dt;const all=BUOYS.map((p,k)=>({x:p[0],y:p[1],k,q:0})).concat(QS.map((p,k)=>({x:p[0],y:p[1],k,q:1})));if(auto.t>.7){auto.t=-1.2;if(auto.k<all.length)echoGo(all[auto.k++]);else auto=null}}}
+function pathTo(tt,x,y){let i=y*N+x;const p=[];if(tt[i]>1e8)return p;for(let g2=0;i>=0&&g2<400;g2++){p.push([i%N,Math.floor(i/N)]);i=tt.par[i]}p.reverse();for(let r=0;r<3;r++)for(let k=1;k<p.length-1;k++)p[k]=[(p[k-1][0]+2*p[k][0]+p[k+1][0])/4,(p[k-1][1]+2*p[k][1]+p[k+1][1])/4];return p}
+function drawPath(p,K,px,now,col,al,w){if(p.length<2)return;g.save();g.lineCap='round';g.lineJoin='round';const line=()=>{g.beginPath();p.forEach(([x,y],k)=>k?g.lineTo((x+.5)*K,(y+.5)*K):g.moveTo((x+.5)*K,(y+.5)*K));g.stroke()};
+g.strokeStyle='rgba(6,20,28,'+al*.55+')';g.lineWidth=(w+2.4)*px;line();g.strokeStyle='rgba('+col+','+al+')';g.lineWidth=w*px;g.setLineDash([.5*px,8*px]);g.lineDashOffset=-(now/28)%(8.5*px);line();g.setLineDash([]);
+const a=p[p.length-1],b=p[Math.max(0,p.length-4)],th=Math.atan2(a[1]-b[1],a[0]-b[0]),tx=(a[0]+.5)*K-Math.cos(th)*5.2*K,ty=(a[1]+.5)*K-Math.sin(th)*5.2*K;g.translate(tx,ty);g.rotate(th);g.fillStyle='rgba('+col+','+Math.min(1,al*1.2)+')';g.beginPath();g.moveTo(5*px,0);g.lineTo(-5*px,-4.5*px);g.lineTo(-5*px,4.5*px);g.closePath();g.fill();g.restore()}
+// the places along a path where something happens to the wave: weeds damp it, a shoal lifts it, a pit hurries it, a wall's gap spreads it
+function drawPlan(K,px,now){
+for(const e of echoes){const col=e.q?QCOL:ECOL[e.k%6];if(e.run){g.lineWidth=2.4*px;g.strokeStyle='rgba('+col+',.85)';g.stroke(contour(e.tt,4+e.run.n/STEPS*190,K));continue}
+const al=Math.min(1,e.age/.5)*(state==='idle'?1:state==='done'?.6:state==='win'?0:.3);g.save();g.globalAlpha=al;g.imageSmoothingEnabled=true;g.drawImage(e.img,0,0,size,size);if(!e.path||e.K!==K){e.K=K;e.path=contour(e.F,echoLimit(e),K);e.rings=[];if(LV.drops===2&&!e.q)for(let k=1;k<9;k++)e.rings.push(contour(e.tt,k*24,K))}
+g.lineWidth=2*px;g.strokeStyle='rgba('+col+',.95)';g.setLineDash(e.q?[5*px,4*px]:[]);g.stroke(e.path);g.setLineDash([]);g.lineWidth=1.2*px;g.strokeStyle='rgba('+col+',.5)';for(const r of e.rings)g.stroke(r);
+g.lineWidth=2.6*px;g.strokeStyle='rgba('+col+',.95)';g.beginPath();g.arc((e.x+.5)*K,(e.y+.5)*K,6.8*K,0,7);g.stroke();g.restore()}
+if(state==='idle'){
+// lilies that can still be asked ripple softly, so the eye finds that they answer a tap
+if(!LV.tune&&echoLeft()>0)BUOYS.concat(QS).forEach(([x,y],j)=>{const q=j>=BUOYS.length?1:0,k=q?j-BUOYS.length:j;if(echoes.some(e=>e.k===k&&e.q===q))return;const a=(now/2600+j*.23)%1;g.strokeStyle='rgba(255,255,255,'+(.4*(1-a))+')';g.lineWidth=1.4*px;g.beginPath();g.arc((x+.5)*K,(y+.5)*K,(6+a*4)*K,0,7);g.stroke()});
+if(plan){const[x,y]=plan[0];g.fillStyle='rgba(235,247,255,.95)';g.beginPath();g.arc((x+.5)*K,(y+.5)*K,5*px,0,7);g.fill();g.strokeStyle='rgba(8,24,32,.8)';g.lineWidth=1.5*px;g.stroke();label('1',(x+.5)*K,(y+.5)*K-13*px,px);if(!plan.tt)plan.tt=travel(x,y);BUOYS.forEach(([bx,by])=>drawPath(pathTo(plan.tt,bx,by),K,px,now,'160,215,255',.6*Math.exp(-plan.tt[by*N+bx]/190),2))}
+if(hover&&tt&&canDrop(...hover)&&!echoAt(...hover)&&!dragS)BUOYS.forEach(([x,y],k)=>{const d=tt[y*N+x];if(d>1e8)return;drawPath(pathTo(tt,x,y),K,px,now,LV.tune?hexRgb(PITCH[LV.tune.f[k]]):'255,255,255',.15+.8*Math.exp(-d/130),2.4);
+const e=echoes.find(e=>e.k===k&&!e.q&&e.F);if(e&&LV.drops!==2){const ok=e.F[hover[1]*N+hover[0]]>=LV.T;label(ok?'✓':'✗',(x+.5)*K,(y+.5)*K-9*K,px,ok?'#9df0b8':'#ffb3a8')}});
+if(STONE){const[x,y,r]=STONE,a=.6+.4*Math.sin(now/400),cx=(x+.5)*K,cy=(y+.5)*K;g.strokeStyle=dragBad?'rgba(255,110,95,.95)':'rgba(255,214,107,'+a+')';g.lineWidth=2.2*px;g.beginPath();g.arc(cx,cy,(r+1.4)*K,0,7);g.stroke();g.fillStyle=g.strokeStyle;for(let k=0;k<4;k++){g.save();g.translate(cx,cy);g.rotate(k*Math.PI/2);g.translate((r+3)*K,0);g.beginPath();g.moveTo(6*px,0);g.lineTo(-2*px,-5*px);g.lineTo(-2*px,5*px);g.fill();g.restore()}
+if(hintLv>=3){g.setLineDash([6*px,5*px]);g.strokeStyle='#FAC775';g.beginPath();g.arc((LV.stoneBest[0]+.5)*K,(LV.stoneBest[1]+.5)*K,r*K,0,7);g.stroke();g.setLineDash([])}}}
+if(state==='done'&&why){for(const p of why.paths)drawPath(p,K,px,now,why.q?QCOL:'255,190,110',.95,3);const a=.5+.5*Math.sin(now/220);g.strokeStyle='rgba('+(why.q?QCOL:'255,190,110')+','+(.4+.6*a)+')';g.lineWidth=3*px;g.beginPath();g.arc((why.x+.5)*K,(why.y+.5)*K,(6.4+.6*a)*K,0,7);g.stroke()}}
+const hexRgb=h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16)).join(',');
+// replays the same drop unseen with one thing taken away; whatever brings the wave back most is what robbed it
+function explain(k,q){const keep=[U.slice(),P.slice(),Q.slice(),MX.slice(),ARR.slice(),MQ.slice(),STEP],L=LV,st=STONE,p=(q?QS:BUOYS)[k],val=()=>q?MQ[k]:MX[k];
+const was=q?keep[5][k]:keep[3][k],trial=(v,s2)=>{buildLevel(v,s2);if(!s2)STONE=null;simReset();dropAll();for(let n=0;n<STEPS;n++)simTick();return val()/was};
+let best=1.12,id='far';if(!q){const V=[];if(L.weeds)V.push(['weeds',{...L,weeds:null},st]);if(L.rocks)V.push(['rocks',{...L,rocks:null},st]);if(st)V.push(['stone',{...L,stone:null},null]);if(L.walls)V.push(['walls',{...L,walls:null},st]);if(L.lands)V.push(['lands',{...L,lands:null},st]);
+for(const[n,v,s2]of V){const r=trial(v,s2);if(r>best){best=r;id=n}}}
+buildLevel(L,st);U.set(keep[0]);P.set(keep[1]);Q.set(keep[2]);[,,,MX,ARR,MQ,STEP]=keep;
+why={x:p[0],y:p[1],q,id,paths:drops.map(([x,y])=>pathTo(travel(x,y),p[0],p[1]))};
+return q?'':{far:tr('Воно задалеко: дорогою хвиля ослабла.','It is too far: the wave grew weak on the way.'),weeds:tr('Хвилю загасила ряска.','The duckweed ate the wave.'),rocks:tr('Його затулив камінь.','A rock is in the way.'),stone:tr('Його затулив ваш камінь.','Your own stone is in the way.'),walls:tr('Його закрила стіна.','A wall is in the way.'),lands:tr('Його закрив берег.','The shore is in the way.')}[id]}
 // a frog seen from above, sitting on its leaf: folded hind legs, a speckled back, bulging eyes, a body that swells as it breathes; asleep its eyes are shut, awake they are open and yellow
 function frog(cx,cy,K,awake,now,k){const s=K*1.3,br=1+0.04*Math.sin(now/(awake?160:700)+k*2);g.save();g.translate(cx,cy+0.3*K);g.rotate(-0.5+k*1.7);
 const leg=(sg)=>{g.fillStyle='#3d7a2c';g.beginPath();g.ellipse(sg*1.15*s,0.55*s,0.75*s,0.42*s,sg*0.5,0,7);g.fill();g.beginPath();g.ellipse(sg*1.35*s,1.15*s,0.55*s,0.22*s,sg*-0.4,0,7);g.fill();
@@ -483,21 +683,23 @@ function overlay(now){const K=size/N,px=size/600;g.clearRect(0,0,size,size);ov.s
 const L=LEVELS[lvI];
 {const dtf=Math.min(.05,Math.max(0,(now-fishT)/1000));fishT=now;swim(dtf);drawFish(K,px);if(state!=='card')dragon(dtf,K,px,now)}
 g.fillStyle='rgba(235,240,215,.42)';for(const q of specks){const i=(q.y|0)*N+(q.x|0);if(!blk[i]&&!blk[i+1]&&!blk[i-1]&&!blk[i+N]&&!blk[i-N]){q.x-=(U[i+1]-U[i-1])*9;q.y-=(U[i+N]-U[i-N])*9}q.x+=(q.hx-q.x)*.012;q.y+=(q.hy-q.y)*.012;if(blk[(q.y|0)*N+(q.x|0)]){q.x=q.hx;q.y=q.hy}g.fillRect((q.x+.5)*K-px,(q.y+.5)*K-px,2*px,2*px)}
+drawPlan(K,px,now);
 for(const m of marks){const a=(m.x+.5)*K,b=(m.y+.5)*K;g.beginPath();g.arc(a,b,4.2*px,0,7);g.fillStyle=heat(m.s);g.fill();g.lineWidth=1.4*px;g.strokeStyle='rgba(8,24,32,.8)';g.stroke()}
 if(L.tune){const t=L.tune;BUOYS.forEach(([x,y],k)=>{g.strokeStyle=PITCH[t.f[k]];g.lineWidth=3*px;g.beginPath();g.arc((x+.5)*K,(y+.5)*K,6.3*K,0,7);g.stroke()});
 const w=250*px,h=50*px,x0=(size-w)/2,y0=L.best[1]<40?size-60*px:10*px,ux=Math.min(42,168/t.on[t.on.length-1])*px;g.fillStyle='rgba(8,24,32,.72)';g.beginPath();g.roundRect(x0,y0,w,h,10*px);g.fill();
-g.font=Math.round(11*px)+'px system-ui,sans-serif';g.textAlign='left';g.textBaseline='middle';g.fillStyle='#a9c3ce';g.fillText('треба',x0+10*px,y0+15*px);g.fillText('вийшло',x0+10*px,y0+35*px);
+g.font=Math.round(11*px)+'px system-ui,sans-serif';g.textAlign='left';g.textBaseline='middle';g.fillStyle='#a9c3ce';g.fillText(tr('треба','goal'),x0+10*px,y0+15*px);g.fillText(state==='idle'?tr('буде','will be'):tr('вийшло','was'),x0+10*px,y0+35*px);
 t.f.forEach((f,i)=>{g.fillStyle=PITCH[f];g.beginPath();g.arc(x0+66*px+t.on[i]*ux,y0+15*px,5.5*px,0,7);g.fill()});
+if(state==='idle'&&hover&&tt&&canDrop(...hover)){const at=BUOYS.map(([x,y])=>tt[y*N+x]),a0=Math.min(...at);at.forEach((a,k)=>{const u=(a-a0)/t.unit;if(a>1e8||u>t.on[t.on.length-1]+.6)return;g.strokeStyle=PITCH[t.f[k]];g.lineWidth=2.4*px;g.beginPath();g.arc(x0+66*px+u*ux,y0+35*px,4.6*px,0,7);g.stroke()})}
 const got=BUOYS.map((_,k)=>k).filter(k=>ARR[k]).sort((a,b)=>ARR[a]-ARR[b]);got.forEach(k=>{const u=(ARR[k]-ARR[got[0]])/t.unit;if(u>t.on[t.on.length-1]+0.3)return;g.fillStyle=PITCH[t.f[k]];g.beginPath();g.arc(x0+66*px+u*ux,y0+35*px,5.5*px,0,7);g.fill()});
 if(state==='done'&&lastJ)lastJ.ord.forEach((k,i)=>label(String(i+1),(BUOYS[k][0]+.5)*K,(BUOYS[k][1]+.5)*K-9.5*K,px,PITCH[t.f[k]]))}
 if(hintLv>=2&&state==='idle'){g.strokeStyle='rgba(250,199,117,.95)';g.lineWidth=2.5*px;g.setLineDash([8*px,6*px]);g.beginPath();g.arc(L.hint[0]*K,L.hint[1]*K,L.hint[2]*K,0,7);g.stroke();g.setLineDash([])}
-if(hintLv>=3&&state==='idle'){g.fillStyle='#FAC775';g.beginPath();g.arc((L.best[0]+.5)*K,(L.best[1]+.5)*K,5*px,0,7);g.fill();g.strokeStyle='#412402';g.lineWidth=1.5*px;g.stroke()}
+if(hintLv>=3&&state==='idle'){if(L.best2){g.fillStyle='#FAC775';g.beginPath();g.arc((L.best2[0]+.5)*K,(L.best2[1]+.5)*K,5*px,0,7);g.fill()}g.fillStyle='#FAC775';g.beginPath();g.arc((L.best[0]+.5)*K,(L.best[1]+.5)*K,5*px,0,7);g.fill();g.strokeStyle='#412402';g.lineWidth=1.5*px;g.stroke()}
 if(state==='idle'){
 if(lvI===0&&!tries&&!hover){const cx=(L.best[0]+.5)*K,cy=(L.best[1]+.5)*K,ph=(now/1000)%1.6/1.6;
 for(let k=0;k<2;k++){const a=(ph+k*.5)%1;g.strokeStyle='rgba(255,255,255,'+(0.85*(1-a))+')';g.lineWidth=2.2*px;g.beginPath();g.arc(cx,cy,(5+a*26)*px,0,7);g.stroke()}
-g.fillStyle='#fff';g.beginPath();g.arc(cx,cy,4*px,0,7);g.fill();label('Торкніться води',cx,cy+44*px,px)}
-if(hover){const[hx,hy]=hover,cx=(hx+.5)*K,cy=(hy+.5)*K;if(canDrop(hx,hy)){const key=hx+','+hy+','+lvI;if(key!==ttKey){ttKey=key;tt=travel(hx,hy)}
-const ph=(now/1000*40)%40;g.lineWidth=2*px;for(let k=0;k<7;k++){const lv=ph+k*40+6;if(lv>262)break;const al=0.9*Math.exp(-lv/95)*Math.min(1,lv/14);g.strokeStyle='rgba(255,255,255,'+al.toFixed(3)+')';g.stroke(contour(tt,lv,K))}
+g.fillStyle='#fff';g.beginPath();g.arc(cx,cy,4*px,0,7);g.fill();label(tr('Торкніться води','Tap the water'),cx,cy+44*px,px)}
+if(hover&&!dragS&&!echoAt(...hover)&&!onStone(...hover)){const[hx,hy]=hover,cx=(hx+.5)*K,cy=(hy+.5)*K;if(canDrop(hx,hy)){const key=hx+','+hy+','+lvI;if(key!==ttKey){ttKey=key;tt=travel(hx,hy)}
+const ph=(now/1000*40)%40;g.lineWidth=2*px;for(let k=0;k<7;k++){const lv=ph+k*40+6;if(lv>262)break;const al=0.55*Math.exp(-lv/95)*Math.min(1,lv/14);g.strokeStyle='rgba(255,255,255,'+al.toFixed(3)+')';g.stroke(contour(tt,lv,K))}
 g.strokeStyle='#fff';g.lineWidth=2*px;g.beginPath();g.arc(cx,cy,5*px,0,7);g.stroke()}
 else{for(const[x,y]of BUOYS)if(Math.hypot(x-hx,y-hy)<16){g.fillStyle='rgba(240,120,110,.16)';g.strokeStyle='rgba(240,120,110,.7)';g.lineWidth=1.5*px;g.beginPath();g.arc((x+.5)*K,(y+.5)*K,16*K,0,7);g.fill();g.stroke()}
 g.strokeStyle='rgba(240,120,110,.95)';g.lineWidth=2.5*px;const r=6*px;g.beginPath();g.moveTo(cx-r,cy-r);g.lineTo(cx+r,cy+r);g.moveTo(cx+r,cy-r);g.lineTo(cx-r,cy+r);g.stroke()}}}
@@ -516,6 +718,7 @@ for(const r2 of ringlets){r2.t+=1/60;if(r2.t>0.7)continue;const a2=r2.t/0.7;g.st
 if(splash&&splash.t>0.16&&splash.t<0.86){const u=(splash.t-0.16)/0.7,h=Math.sin(u*Math.PI)*24*px,cx=(splash.x+.5)*K,cy=(splash.y+.5)*K;g.fillStyle='rgba(4,16,24,'+(0.25-0.12*Math.sin(u*Math.PI))+')';g.beginPath();g.ellipse(cx,cy,2.6*px,1.7*px,0,0,7);g.fill();
 g.fillStyle='rgba(240,250,255,.95)';g.beginPath();g.ellipse(cx,cy-h,2.1*px,(2.4+1.2*Math.abs(Math.cos(u*Math.PI)))*px,0,0,7);g.fill()}
 if(splash&&splash.t>0.84&&splash.t<1.5){const a=(splash.t-0.84)/0.66;g.strokeStyle='rgba(255,255,255,'+(0.7*(1-a))+')';g.lineWidth=(1.8*(1-a)+.6)*px;g.beginPath();g.arc((splash.x+.5)*K,(splash.y+.5)*K,(3+a*14)*px,0,7);g.stroke()}
+if(splash&&splash.t<1&&drops[1]){const a=splash.t;g.strokeStyle='rgba(255,255,255,'+(0.9*(1-a))+')';g.lineWidth=(3*(1-a)+1)*px;g.beginPath();g.arc((drops[1][0]+.5)*K,(drops[1][1]+.5)*K,(6+a*30)*px,0,7);g.stroke()}
 if(splash&&splash.t<1){const a=splash.t;g.strokeStyle='rgba(255,255,255,'+(0.9*(1-a))+')';g.lineWidth=(3*(1-a)+1)*px;g.beginPath();g.arc((splash.x+.5)*K,(splash.y+.5)*K,(6+a*30)*px,0,7);g.stroke()}
 if(L.tune)BUOYS.forEach(([x,y],k)=>{if(!wasLit[k])return;const a=(now-wasLit[k])/1400;if(a<0||a>=1)return;const col=PITCH[L.tune.f[k]];g.save();g.globalAlpha=Math.sin(Math.PI*Math.min(1,a*1.4))*(1-a*.3);
 g.font='700 '+Math.round((16+8*a)*px)+'px Georgia,serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=3*px;g.strokeStyle='rgba(8,24,32,.8)';const nx=(x+.5)*K+Math.sin(a*6+k)*6*px,ny=(y+.5)*K-(6+a*18)*K*.6;g.strokeText('♪',nx,ny);g.fillStyle=col;g.fillText('♪',nx,ny);g.restore()});
@@ -534,7 +737,7 @@ if(finT>0.35+0.28*BUOYS.length){phase='B';finT=0;camGoal=1;camDur=1.9;finGoal=0.
 else if(phase==='B'){const f=Math.pow(0.02,dt);for(let i=0;i<N*N;i++){U[i]*=f;P[i]*=f}if(camGoal)theta+=dt*0.1;
 if(finT>2.1){simReset();wasLit=[0,0,0,0,0,0];litOrder=[];closing=false;phase='C0';finT=0;focGoal=1;dropOn=1;dropT=-0.55;relanded=0;$('rep').classList.add('on')}}
 // the replay: the camera dives to the spot, the drop falls in slow motion, the splash plays, then the camera rises again
-else if(phase==='C0'){theta+=dt*0.1;if(finT>0.75)dropT=Math.min(0,dropT+dt*0.8);if(dropT>=0){simDrop(dropAt[0],dropAt[1]);plopSlow();phase='C';finT=0;tscale=0.05}}
+else if(phase==='C0'){theta+=dt*0.1;if(finT>0.75)dropT=Math.min(0,dropT+dt*0.8);if(dropT>=0){dropAll();plopSlow();phase='C';finT=0;tscale=0.05}}
 else if(phase==='C'){theta+=dt*0.1;dropT+=dt*0.8;if(dropT>1.33&&!relanded){relanded=1;ring(dropAt[0],dropAt[1],0.22);tone(410,0,0.5,0.05)}
 if(dropT>1.5){focGoal=0;tscale=Math.min(LV.tune?1:0.5,tscale+dt*0.6)}if(dropT>2.6)dropOn=0;steps(dt,true);if(dropT>1.5&&(MX.every(v=>v>=T)||STEP>=STEPS)){phase='D';finT=0;finGoal=1;flyGoal=1;dropOn=0;focGoal=0;$('rep').classList.remove('on')}}
 else{theta+=dt*0.11;tscale=finT<1.3?0.12:Math.min(0.5,0.12+(finT-1.3)*0.3);steps(dt);
@@ -553,32 +756,40 @@ BUOYS.forEach(([x,y],k)=>{const f=Math.min(1,MX[k]/T);if(f>=1&&!wasLit[k]){wasLi
 const pop=wasLit[k]&&!closing?0.22*Math.exp(-Math.max(0,now-wasLit[k])/260):0,tg=closing?0:(f>=1?1:Math.pow(f,2.4)*0.9);disp[k]+=(tg-disp[k])*Math.min(1,dt*(closing?3:7));BUOYS[k].show=Math.max(0,disp[k])+pop});
 if(state==='fall'&&fall){fall.t+=dt;if(fall.t>=0.24)drop(fall.x,fall.y)}
 if(state==='win')finale(dt,now);
-else if(state==='run'){steps(dt,true);if(woke()){state='done';score();lastRes=MX.map(v=>v/T);say('Жабка прокинулася: хвиля біля неї була зависока. Знайдіть місце, звідки хвиля дійде до латать, але обмине жабку. Торкніться води або натисніть «Ще раз».')}
-else if(MX.every(v=>v>=T)){if(!LV.tune){if(!QS.length||STEP>=STEPS)win();else{tscale=3;say('Латаття розкрилися. Тихо: хвиля ще не вщухла біля жабки…')}}else{const j=judge();lastJ=j;if(j.ok){stars=j.err<=7?3:j.err<=13?2:1;win()}else{state='done';score();say((j.ord.every((k,i)=>LV.tune.f[k]===LV.tune.f[i])?'Порядок правильний, але ритм не той: порівняйте смужки «треба» і «вийшло» вгорі.':'Ноти прозвучали не в тому порядку. Цифри біля латать показують, як вийшло.')+' Торкніться води або натисніть «Ще раз».')}}}
-else if(STEP>=STEPS&&LV.tune){state='done';score();lastJ=judge();say('Хвиля не дійшла до всіх латать. Спробуйте з іншого місця.')}
+else if(state==='run'){steps(dt,true);if(woke()){state='done';score();lastRes=MX.map(v=>v/T);const qk=MQ.findIndex(v=>v>=LV.Tq);explain(qk,1);say(tr('Жабка прокинулася: хвиля біля неї була зависока. ','The frog woke up: the wave near it was too high. ')+(STONE?tr('Поставте камінь на шляху хвилі.','Put your stone in the wave’s way.'):tr('Торкніться жабки: луна покаже, звідки кидати не можна.','Tap the frog: its echo shows where not to drop.')))}
+else if(MX.every(v=>v>=T)){if(!LV.tune){if(!QS.length||STEP>=STEPS)win();else{tscale=3;say(tr('Латаття розкрилися. Тихо: хвиля ще не вщухла біля жабки…','The lilies are open. Hush: the wave near the frog has not settled yet…'))}}else{const j=judge();lastJ=j;if(j.ok){stars=j.err<=7?3:j.err<=13?2:1;win()}else{state='done';score();say((j.ord.every((k,i)=>LV.tune.f[k]===LV.tune.f[i])?tr('Порядок правильний, але ритм не той: порівняйте смужки «треба» і «вийшло».','Right order, wrong rhythm: compare the “goal” and “was” rows.'):tr('Ноти прозвучали не в тому порядку. Цифри біля латать показують, як вийшло.','The notes came in the wrong order. The numbers show what happened.')))}}}
+else if(STEP>=STEPS&&LV.tune){state='done';score();lastJ=judge();say(tr('Хвиля не дійшла до всіх латать. Спробуйте з іншого місця.','The wave did not reach every lily. Try another spot.'))}
 else if(STEP>=STEPS){state='done';score();lastRes=MX.map(v=>v/T);const lit=MX.filter(v=>v>=T).length,low=Math.min(99,Math.round(Math.min(...lastRes)*100));
-say((BUOYS.length>1?'Розкрилося '+lit+' з '+BUOYS.length+'. Найслабша хвиля дала ':'Хвиля дала ')+low+'% потрібної висоти. '+(low>=85?'Майже! Посуньте краплю зовсім трохи.':'Спробуйте з іншого місця.')+' Торкніться води або натисніть «Ще раз».')}}
+const wk=lastRes.indexOf(Math.min(...lastRes)),because=explain(wk,0);
+say((BUOYS.length>1?tr('Розкрилося '+lit+' з '+BUOYS.length+'. Позначене латаття отримало ','Opened '+lit+' of '+BUOYS.length+'. The marked lily got '):tr('Латаття отримало ','The lily got '))+low+tr('% хвилі. ','% of the wave it needs. ')+because+(low>=85?tr(' Майже!',' Almost!'):''))}}
 else if(state==='done'&&STEP<STEPS*3){simTick();simTick()}
-if(splash)splash.t+=dt*2;crickets(dt);
+if(state==='run'&&STEP>430&&tscale===1)tscale=2;if(state==='idle')echoStep(dt);if(splash)splash.t+=dt*2;crickets(dt);
 if(gl){gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,N,N,gl.RED,gl.FLOAT,U);gl.uniform1f(U_.uT,now/1000);
 const b=new Float32Array(24).fill(-999),lt=new Float32Array(6).fill(99);BUOYS.forEach(([x,y],k)=>{b[k*4]=x+.5;b[k*4+1]=y+.5;b[k*4+2]=BUOYS[k].show||0;const on=wasLit[k]&&!closing;b[k*4+3]=on?1:0;if(on)lt[k]=Math.max(0,now-wasLit[k])/1000});for(let k=BUOYS.length;k<6;k++){b[k*4+2]=0;b[k*4+3]=0}
 gl.uniform4fv(U_.uB,b);gl.uniform4f(U_.uDrop,dropAt?dropAt[0]+.5:0,dropAt?dropAt[1]+.5:0,dropT,dropOn);gl.uniform1f(U_.uFly,fly);gl.uniform1f(U_.uRise,lvI===LAST&&state==='win'&&phase==='D'?finT:0);gl.uniform4f(U_.uLeap,leap?leap.x+.5:0,leap?leap.y+.5:0,leap?leap.t:0,leap?1:0);gl.uniform2f(U_.uLeapD,leap?leap.dx:1,leap?leap.dy:0);gl.uniform1fv(U_.uLt,lt);camera();gl.drawArrays(gl.TRIANGLES,0,3)}
 overlay(now);requestAnimationFrame(frame)}
 function cell(e){const r=stage.getBoundingClientRect();return[Math.floor((e.clientX-r.left)/r.width*N),Math.floor((e.clientY-r.top)/r.height*N)]}
-stage.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||isDown)hover=cell(e)});
-stage.addEventListener('pointerdown',e=>{if(e.target.closest('#card'))return;isDown=true;hover=cell(e)});
-stage.addEventListener('pointerleave',()=>{hover=null;isDown=false});
-function skipRep(){if(state!=='win'||(phase!=='C0'&&phase!=='C'))return;if(phase==='C0'){simReset();simDrop(dropAt[0],dropAt[1])}while(!MX.every(v=>v>=T)&&STEP<STEPS)simTick();const tn=performance.now();BUOYS.forEach((_,k)=>{if(MX[k]>=T&&!wasLit[k]){wasLit[k]=tn;litOrder.push(k)}}); // open them quietly: no chord of every chime at once
+const onStone=(x,y)=>!!STONE&&state==='idle'&&Math.hypot(x-STONE[0],y-STONE[1])<STONE[2]+2;
+function canStone(x,y){const L=LV,r=STONE[2],[cx,cy,rx,ry]=L.pond;if(((x-cx)/(rx-r))**2+((y-cy)/(ry-r))**2>=1)return 0;for(const[a,b]of BUOYS.concat(QS))if(Math.hypot(a-x,b-y)<r+5.5)return 0;for(const[a,b,q]of(L.rocks||[]).concat(L.lands||[]))if(Math.hypot(a-x,b-y)<r+q)return 0;return 1}
+function moveStone(x,y){if(x===STONE[0]&&y===STONE[1])return;dragBad=!canStone(x,y);if(!dragBad){STONE=[x,y,STONE[2]];paintRocks()}}
+function dropStone(){dragS=false;dragBad=false;buildLevel(LV,STONE);ttKey='';marks=[];echoRedo()}
+stage.addEventListener('pointermove',e=>{const c=cell(e);if(dragS){moveStone(...c);hover=null;return}if(e.pointerType==='mouse'||isDown)hover=c;stage.style.cursor=onStone(...c)?'grab':state==='idle'&&echoAt(...c)?'pointer':''});
+stage.addEventListener('pointerdown',e=>{if(e.target.closest('#card'))return;isDown=true;hover=cell(e);if(onStone(...hover)){dragS=true;hover=null;try{stage.setPointerCapture(e.pointerId)}catch(q){}}});
+stage.addEventListener('pointerleave',()=>{hover=null;isDown=false});stage.addEventListener('pointercancel',()=>{if(dragS)dropStone();hover=null;isDown=false});
+function skipRep(){if(state!=='win'||(phase!=='C0'&&phase!=='C'))return;if(phase==='C0'){simReset();dropAll()}while(!MX.every(v=>v>=T)&&STEP<STEPS)simTick();const tn=performance.now();BUOYS.forEach((_,k)=>{if(MX[k]>=T&&!wasLit[k]){wasLit[k]=tn;litOrder.push(k)}}); // open them quietly: no chord of every chime at once
 phase='D';finT=0;finGoal=1;flyGoal=1;dropOn=0;focGoal=0;tscale=0.12;$('rep').classList.remove('on')}
-stage.addEventListener('pointerup',e=>{if(!isDown)return;isDown=false;if(state==='win'){skipRep();return}if(state==='done'){reset();if(e.pointerType!=='mouse')hover=null;return}if(state!=='idle'||camK>0.01)return;const[x,y]=cell(e);if(e.pointerType!=='mouse')hover=null;
-if(x<1||y<1||x>=N-1||y>=N-1||blk[y*N+x]){say('Сюди кинути не можна. Киньте краплю у воду.');return}
-if(!canDrop(x,y)){say('Занадто близько до латаття або жабки. Киньте краплю трохи далі.');return}startFall(x,y)});
+stage.addEventListener('pointerup',e=>{if(!isDown)return;isDown=false;if(dragS){dropStone();idleText();return}if(state==='win'){skipRep();return}if(state==='run'){tscale=4;return}if(state==='done'){reset();if(e.pointerType!=='mouse')hover=null;return}if(state!=='idle'||camK>0.01)return;const[x,y]=cell(e);if(e.pointerType!=='mouse')hover=null;const b=echoAt(x,y);if(b){if(LV.tune)note(LV.tune.f[b.k]);else echoGo(b);return}
+if(plan&&Math.hypot(plan[0][0]-x,plan[0][1]-y)<7){plan=null;idleText();return}
+if(x<1||y<1||x>=N-1||y>=N-1||blk[y*N+x]){say(tr('Сюди кинути не можна. Киньте краплю у воду.','Not here. Place the drop on open water.'));return}
+if(!canDrop(x,y)){say(tr('Занадто близько до латаття або жабки. Киньте краплю трохи далі.','Too close to a lily or a frog. Place the drop a little farther away.'));return}
+if(LV.drops===2){if(!plan){plan=[[x,y]];idleText();return}plan.push([x,y]);startFall(...plan[0]);return}startFall(x,y)});
 $('listen').onclick=$('clisten').onclick=listen;$('again').onclick=reset;$('hint').onclick=hint;$('next').onclick=next;$('cgo').onclick=begin;
-$('snd').onclick=()=>{muted=!muted;store.set('pleso-mute',muted?'1':'0');sndLabel();if(!muted)tone(NOTES[0],0,0.5,0.08)};sndLabel();
-addEventListener('keydown',e=>{if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;
+$('snd').onclick=()=>{muted=!muted;store.set('pleso-mute',muted?'1':'0');sndLabel();if(!muted)tone(NOTES[0],0,0.5,0.08)};
+$('lang').onclick=()=>{lang=lang==='uk'?'en':'uk';store.set('pleso-lang',lang);paintText();if(state==='idle')idleText();else $('msg').textContent=''};$('ponds').onclick=()=>menu(1);$('mclose').onclick=()=>menu(0);
+addEventListener('keydown',e=>{if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;if($('menu').classList.contains('on')){if(e.code==='Escape')menu(0);return}
 if(state==='card'){if(e.code==='Enter'||e.code==='Space'){e.preventDefault();begin()}return}
 if(e.code==='Space'&&state==='win'){e.preventDefault();skipRep()}if(e.code==='KeyM'){e.preventDefault();listen()}if(e.code==='KeyR'){e.preventDefault();reset()}if(e.code==='KeyH'){e.preventDefault();hint()}if(e.code==='KeyN'&&state==='win'){e.preventDefault();next()}});
-window.__test={level:i=>{setLevel(i);begin()},drop:(x,y)=>{reset();camK=0;fin=0;drop(x,y)},hover:(x,y)=>{hover=x==null?null:[x,y]},
+window.__test={level:i=>{setLevel(i);begin()},echo:(k,q)=>{const p=(q?QS:BUOYS)[k];echoGo({x:p[0],y:p[1],k,q:q||0})},stone:(x,y)=>{moveStone(x,y);dropStone()},drop:(x,y,x2,y2)=>{reset();camK=0;fin=0;plan=x2?[[x,y],[x2,y2]]:null;drop(x,y)},hover:(x,y)=>{hover=x==null?null:[x,y]},
 fast:()=>{while(state==='run'&&STEP<STEPS&&!MX.every(v=>v>=T))simTick()},state:()=>[lvI,state,phase,STEP,+camK.toFixed(2),+finT.toFixed(1),MX.map(v=>+(v/T).toFixed(2))]};
-setLevel(Math.min(LAST,Math.max(0,+(store.get('pleso-level2')||0)||0)));requestAnimationFrame(frame);
+setLevel(Math.min(LEVELS.length-1,Math.max(0,+(store.get('pleso-level2')||0)||0)));requestAnimationFrame(frame);
 </script></body></html>
