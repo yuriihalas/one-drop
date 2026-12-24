@@ -231,6 +231,8 @@ vec3 bedLit(vec2 q,float dn,vec3 L2){vec2 b=(q+4.)/128.;vec3 al=pow(textureGrad(
 vec3 ca=softCau(clamp(q/N,0.,1.))*4.;ca/=1.+max(ca-1.8,0.)*.16;
 #if TIER>0
 ca*=feet(q+L2.xy/L2.z*dn,dn);
+// fish and weed hang half way down and stand in the light too: a soft shadow lies on the bed beside them
+{vec2 h=(q+L2.xy/L2.z*dn*.55)/N;float e=(.25+dn*.018)/N,a=0.;for(int i=0;i<4;i++)a+=textureLod(uMid,clamp(h+vec2(i<2?e:-e,(i&1)==0?e:-e),0.,1.),0.).a;ca*=1.-.62*a*.25;}
 #endif
 float fl=pow(1.-uL.z,5.);return al*(uSC*ca*max(dot(n,L2),0.)*(uL.z/L2.z)*1.35*(1.-fl)*exp(-uKa*dn/L2.z)+uAmb*nr.a*exp(-uKa*dn*1.2));}
 void main(){vec2 nd=gl_FragCoord.xy/uRes*2.-1.;vec3 ro=uCP,rd=normalize(uFw+uRt*(nd.x-uPj.z)/uPj.x+uUp*(nd.y-uPj.w)/uPj.y);vec3 col;float tHit=2900.;vec2 g0=(ro-rd*ro.z/min(rd.z,-2e-3)).xy;gX=dFdx(g0);gY=dFdy(g0);
