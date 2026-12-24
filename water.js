@@ -346,8 +346,8 @@ al=mix(al,vec3(.05,.075,.018),smoothstep(.45,.7,mo)*smoothstep(.1,.8,N3.z)*.8); 
 float wet=smoothstep(1.25,.75,vP.z+n2*.5);al*=mix(1.,.45,wet)*(1.-.42*uNight);gl=mix(.05,.7,wet);al+=vec3(.10,.12,.11)*smoothstep(.09,.03,abs(vP.z-.10+n2*.05))*(1.-smoothstep(.3,.6,abs(normalize(vN).z)))*step(uNight,.5);N3=normalize(N3+(vec3(tri(q3,N3,2.2),tri(q3+9.,N3,2.2),tri(q3+21.,N3,2.2))-.5)*.8+(vec3(n2,tri(q3+5.,N3,8.),tri(q3+3.,N3,8.))-.5)*.45);}
 else if(vK>=3.&&vK<7.){vec2 q=vU;float r=length(q);if(vK==3.){float a=atan(q.y,q.x);if(r>.62+.36*pow(abs(cos(a*1.5)),.6))discard;al*=.8+.45*(1.-r);N3=normalize(vec3(-q*.7,1.));}   // duckweed
 else if(vK==4.){float w=.42*sqrt(max(1.-q.x*q.x,0.))*(1.-.3*q.x);if(abs(q.y)>w)discard;al*=.8+.4*smoothstep(.0,.08,abs(q.y));N3=normalize(vec3(0.,q.y*1.2,1.));}                      // a fallen leaf
-else if(vK==5.){float a=atan(q.y,q.x);if(r>.55+.45*pow(abs(cos(a*4.)),.5))discard;if(r<.3)al=vec3(.75,.42,.03);}                                     // a daisy
-else{if(r>1.)discard;}}
+else if(vK==5.){float a=atan(q.y,q.x);if(r>.55+.45*pow(abs(cos(a*4.)),.5))discard;al*=.62+.42*smoothstep(.2,.95,r)*(.72+.28*abs(cos(a*4.)));al*=.90+.16*noise(vP.xy*1.3);N3=normalize(vec3(q*.55*(.8-r),1.));if(r<.3){al=mix(vec3(.62,.30,.02),vec3(.70,.44,.05),smoothstep(.28,.05,r));N3=normalize(vec3(q*2.2,1.));}}                                     // a daisy
+else{float a=atan(q.y,q.x);if(r>.24+.76*pow(abs(cos(a*2.5)),9.))discard;al*=.6+.4*r;}}
 else if(vK==10.){vec3 l=vC;float ay=abs(l.y),leg=smoothstep(.80,.98,ay+.10*max(l.x-.6,0.)),dn=noise(l.xy*3.1+vU.x*17.)*.6+noise(l.yx*7.+4.)*.4;al=mix(vec3(.060,.110,.018),vec3(.095,.150,.026),dn);al=mix(al,vec3(.075,.078,.024),smoothstep(.45,.85,ay)*.55*(1.-leg));   // green back, bronze flanks
 vec2 sq=l.xy*vec2(1.75,1.9)+vec2(vU.x*9.,step(0.,l.y)*13.);sq+=.5*vec2(noise(sq*1.3),noise(sq*1.3+8.));float sp=noise(sq);al=mix(al,vec3(.020,.026,.009),smoothstep(.60,.68,sp)*(1.-leg)*smoothstep(-2.,-.6,l.x)*(1.-smoothstep(.9,1.2,l.x))*.85);
 al=mix(al,vec3(.024,.030,.010),smoothstep(.15,.45,sin(l.x*8.5+l.y*sign(l.y)*4.+2.*noise(l.xy*3.)))*leg*.8);                      // dark bars on the legs
@@ -357,7 +357,7 @@ al=mix(al,vec3(.30,.29,.19),smoothstep(.42,.12,l.z)*(1.-leg)*.8);al=mix(al,vec3(
 vec3 ey=vec3(l.x-1.0,ay-.56,l.z-1.10);float er=length(ey*vec3(1.,1.15,1.)),aw=vM.w;if(aw>.5){if(er<.235&&ay>.42){vec2 pu=vec2(ey.x,ey.z);al=mix(vec3(.42,.27,.035),vec3(.10,.06,.012),smoothstep(.12,.23,er));if(length(ey.xy*vec2(.62,1.25)+vec2(0.,-.03))<.095)al=vec3(.002);gl=1.4;}}
 else{float sl=smoothstep(.03,.01,abs(ey.y-.075+ey.x*ey.x*.6))*step(er,.27);al=mix(al*(er<.26?1.15:1.),vec3(.012,.014,.006),sl);}
 float ty=length(vec2(l.x-.52,l.z-.72));al=mix(al,vec3(.085,.062,.024),smoothstep(.17,.14,ty)*step(.45,ay)*.7);
-N3=normalize(N3+(vec3(noise(l.xy*13.),noise(l.yx*13.+5.),.5)-.5)*.34+(vec3(noise(l.xy*31.),noise(l.yx*31.+5.),.5)-.5)*.20);gl*=.8;}
+N3=normalize(N3+(vec3(noise(l.xy*13.),noise(l.yx*13.+5.),.5)-.5)*.34+(vec3(noise(l.xy*31.),noise(l.yx*31.+5.),.5)-.5)*.20);gl*=gl>1.2?.8:.10+.62*smoothstep(.52,.80,noise(l.xy*46.+l.z*19.));}
 else if(vK==11.){float ve=smoothstep(.16,.0,abs(fract(vU.x*(4.5+1.5*vU.y)+.5)-.5))*smoothstep(1.,.75,vU.y);al*=1.-.07*ve;al*=.93+.10*noise(vU*vec2(9.,3.)+vP.xy*.4);}   // a petal: fine veins from root to tip
 #if TIER>0
 else if(vK==0.&&uMist>.02){float fw=fwx,kn=smoothstep(.35,.06,fw)*uMist,sv=vC.g*700.;if(kn>.01){float mr=smoothstep(.20,.03,abs(vU.x));   // a blade up close: a keel down the middle, fibres along it, a dry tip
@@ -376,10 +376,10 @@ o=vec4(uPass==2?sqrt(min(c,4.)*.25):tone(fog(c,vP)),1.);}`;   // the mirror keep
 const BLADE=VTX+`uniform float uGrow;layout(location=0) in vec4 a0;layout(location=1) in vec4 a1;
 void main(){int i=gl_VertexID>>1;float sd=float(gl_VertexID&1)*2.-1.,kd=a1.w,u=kd<.5?float(i)/3.:kd==2.?(i==0?0.:i==1?.757:i==2?.763:i==3?.779:i==4?.926:i==5?.942:i==6?.948:1.):float(min(i,6))/6.,h=a0.z*(kd<.5?uGrow:1.),se=a1.z;vec2 dr=vec2(cos(a1.x),sin(a1.x)),pr=vec2(-dr.y,dr.x);
 float wi=sin(uT*(1.1+.5*se)+a0.x*.11+a0.y*.07+se*6.)*.5+sin(uT*.43+a0.x*.05)*.5;vec2 wv=kd>.5&&kd<3.5?sf(a0.xy).yz:vec2(0.);float le=a1.y;
-vec2 bn=dr*le*h*u*u+vec2(.8,.5)*wi*h*(kd>3.5?.12:.035)*u*u-wv*h*.35*u;float z=h*(u-.32*le*le*u*u);vec3 p=vec3(a0.xy+bn,z+(kd>3.5?-8.:kd>.5?-.6:-.05));
+vec2 bn=dr*le*h*u*u*(kd>.5&&kd<1.5?1.-.22*u*u:1.)+pr*h*u*u*(kd==2.||kd>3.5?0.:(fract(se*17.3)-.5)*(kd<.5?.34:.62)*(kd<.5?1.:u))+vec2(.8,.5)*wi*h*(kd>3.5?.12:.035)*u*u-wv*h*.35*u;float z=h*(u-.32*le*le*u*u);vec3 p=vec3(a0.xy+bn,z+(kd>3.5?-8.:kd>.5?-.6:-.05));
 float w=a0.w*(kd==2.?(i==3||i==4?2.9:i==2||i==5?1.9:i==7?.4:.7):kd==4.?(.35+.65*sin(3.1*min(u+.12,1.))):pow(1.-u*.98,.7)*(.7+u));vec3 T=normalize(vec3(dr*le*2.*u*h+1e-4,h*(1.-.64*le*le*u))),S=vec3(pr,0.);p+=S*w*sd;
 vec3 n=normalize(cross(S,T));if(n.z<0.)n=-n;vN=normalize(n+S*sd*(kd==2.?1.5:.55)+vec3(0.,0.,kd<.5?1.7:.35));
-if(kd<.5)vC=mix(vec3(.010,.026,.006),mix(vec3(.060,.112,.024),vec3(.17,.145,.06),step(.95,se)),smoothstep(-.1,1.,u))*(.75+.5*se);else if(kd<1.5)vC=mix(vec3(.045,.08,.02),mix(vec3(.14,.20,.05),vec3(.27,.23,.09),step(.8,se)*u),.25+.75*u)*(.75+.5*se);
+if(kd<.5)vC=mix(vec3(.010,.026,.006),mix(vec3(.060,.112,.024),vec3(.17,.145,.06),step(.95,se)),smoothstep(-.1,1.,u))*(.75+.5*se);else if(kd<1.5)vC=mix(vec3(.022,.048,.013),mix(mix(vec3(.070,.140,.034),vec3(.120,.185,.046),fract(se*5.7)),vec3(.25,.205,.085),step(.90,se)*(.35+.65*u)+step(se,.90)*.45*smoothstep(.80,1.,u)*fract(se*9.1)),.15+.85*u)*(.72+.5*fract(se*3.1));
 else if(kd<2.5)vC=i>1&&i<6?mix(vec3(.066,.034,.016),vec3(.105,.058,.026),se):mix(vec3(.05,.08,.02),vec3(.2,.2,.07),u);else vC=mix(vec3(.02,.045,.012),vec3(.075,.12,.03),u)*(.7+.6*se);
 vM=vec4(kd==2.?.1:.75,kd>.5?.35:.12,mix(kd<.5?.6:.35,1.,u),0.);vU=vec2(sd,u);vK=kd==2.?12.:0.;put(p);}`;
 // a lily leaf that lies on the wave: rings of a disc, bent by the water under it
@@ -403,11 +403,11 @@ const STONEV=VTX+`const int SW=${SW},SH=${SH};layout(location=0) in vec4 a0;layo
 float n3(vec3 p){return mix(noise(p.xy+floor(p.z)*17.),noise(p.xy+(floor(p.z)+1.)*17.),smoothstep(0.,1.,fract(p.z)));}
 vec3 sh(vec2 q){float a=q.x*6.28319,b=q.y*3.14159;vec3 d=vec3(cos(a)*sin(b),sin(a)*sin(b),cos(b));float k=n3(d*1.4+a1.x*9.)*.7+n3(d*3.1+a1.x*5.)*.3;float r=.87+.26*k;for(int j=0;j<4;j++){float f=float(j)*2.4+a1.x*40.;r=min(r,(.74+.16*hash(vec2(a1.x*9.,j)))/max(.2,dot(d,normalize(vec3(cos(f),sin(f),.25+.5*hash(vec2(j,a1.x)))))));}return d*r*vec3(1.,1.,a1.z);}
 void main(){ivec2 g=ivec2(gl_VertexID%(SW+1),gl_VertexID/(SW+1));vec2 u=vec2(g)/vec2(SW,SH);u.y=clamp(u.y,.004,.996);vec3 p=sh(u),n=normalize(cross(sh(u+vec2(0.,.01))-p,sh(u+vec2(.01,0.))-p));if(dot(n,p)<0.)n=-n;if(g.y==0||g.y==SH)p=sh(vec2(0.,g.y==0?0.:1.)); // the poles close to a point
-float se=a1.x;vC=mix(vec3(.17,.16,.145),vec3(.30,.26,.21),fract(se*7.3));vN=normalize(n/vec3(1.,1.,a1.z));vM=vec4(0.,.1,clamp(.35+p.z,.3,1.),0.);vU=vec2(0.);vK=2.;put(vec3(a0.xy,a0.w)+p*a0.z);}`;
+float se=a1.x;vC=mix(vec3(.13,.128,.122),vec3(.31,.27,.215),fract(se*7.3));vC*=mix(vec3(1.),fract(se*3.7)<.5?vec3(.90,1.,1.10):vec3(1.10,.96,.82),fract(se*11.9));vN=normalize(n/vec3(1.,1.,a1.z));vM=vec4(0.,.1,clamp(.35+p.z,.3,1.),0.);vU=vec2(0.);vK=2.;put(vec3(a0.xy,a0.w)+p*a0.z);}`;
 // small flat things: duckweed, fallen leaves, daisies, pollen
 const FLAT=VTX+`layout(location=0) in vec4 a0;layout(location=1) in vec4 a1;
 void main(){vec2 q=vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*2.-1.;float a=a1.x;vec2 e=vec2(q.x*cos(a)-q.y*sin(a),q.x*sin(a)+q.y*cos(a))*a0.w;float se=a1.y,k=a1.z;vec3 p=vec3(a0.xy+e,a0.z);vec3 n=vec3(0.,0.,1.);if(a0.z<0.){vec4 w=sf(a0.xy);p.z=w.x+dot(w.yz,e)+.06;n=normalize(vec3(-w.yz,1.));}
-if(k==3.)vC=mix(vec3(.045,.125,.016),vec3(.12,.20,.028),se);else if(k==4.)vC=mix(vec3(.30,.13,.03),vec3(.42,.32,.06),se);else if(k==5.)vC=se<.4?vec3(.78,.78,.74):se<.75?vec3(.20,.20,.62):vec3(.85,.55,.03);else vC=mix(vec3(.62,.58,.38),vec3(.75,.72,.55),se)*(.62-.25*uNight);vN=n;vM=vec4(.3,.3,1.,0.);vU=q;vK=k;put(p);}`;
+if(k==3.)vC=mix(vec3(.045,.125,.016),vec3(.12,.20,.028),se);else if(k==4.)vC=mix(vec3(.30,.13,.03),vec3(.42,.32,.06),se);else if(k==5.)vC=se<.4?vec3(.76,.76,.71):se<.75?vec3(.27,.23,.55):vec3(.74,.50,.03);else vC=mix(vec3(.62,.58,.38),vec3(.75,.72,.55),se)*(.62-.25*uNight);vN=n;vM=vec4(.3,.3,1.,0.);vU=q;vK=k;put(p);}`;
 // ellipsoids: frogs, insects, a leaping fish, drops in the air
 const ELL=VTX+`layout(location=0) in vec4 a0;layout(location=1) in vec4 a1;layout(location=2) in vec4 a2;
 void main(){ivec2 g=ivec2(gl_VertexID%15,gl_VertexID/15);float a=float(g.x)/14.*6.28319,b=clamp(float(g.y)/9.,.002,.998)*3.14159;vec3 d=vec3(cos(b),cos(a)*sin(b),sin(a)*sin(b)),r=vec3(a0.w,a1.xy);vec3 p=d*r,n=normalize(d/r);
@@ -427,12 +427,12 @@ float gl=.5+.5*sin(u*7.+y*3.+vP.x);vec3 li=(uSC*.22+uAmb*.45);vec3 c=mix(vec3(.7
 const FISHV=COM+`layout(location=0) in vec4 a0;layout(location=1) in vec4 a1;out vec2 vU;out float vB,vS;
 void main(){vec2 q=vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*2.-1.;vU=q*vec2(1.15,.42);vB=a1.x;vS=a1.y;float a=a0.z;vec2 e=vU*a0.w;gl_Position=vec4((a0.xy+vec2(e.x*cos(a)-e.y*sin(a),e.x*sin(a)+e.y*cos(a)))/N*2.-1.,0.,1.);}`;
 const FISHF=COM+`in vec2 vU;in float vB,vS;out vec4 o;
-void main(){vec2 p=vU;p.y-=.09*sin(vB+p.x*2.6)*(1.-p.x)*.5;float x=p.x,y=abs(p.y),bw=.155*pow(max(0.,(1.-x)*(x+.78)*1.02),.62)*(1.+.18*x);float al=0.;vec3 c=vec3(0.);float fw=fwidth(vU.x);
+void main(){vec2 p=vU;p.y-=.075*sin(vB+p.x*3.1)*(.25+.55*(1.-p.x)*(1.-p.x)*.5);float x=p.x,y=abs(p.y),bw=.155*pow(max(0.,(1.-x)*(x+.78)*1.02),.62)*(1.+.18*x);float al=0.;vec3 c=vec3(0.);float fw=fwidth(vU.x);
 if(fw>.045){float b2=max(bw*1.15,fw*.75);al=smoothstep(b2+fw*.8,b2-fw*.8,y)*smoothstep(-1.08,-.80,x)*smoothstep(1.05,.85,x);c=mix(vec3(.018,.022,.012),vec3(.16,.15,.09),smoothstep(.3,1.,y/b2)*.6);al*=.92;if(al<.01)discard;o=vec4(pow(c,vec3(1./2.2))*al,al);return;}   // too small for scales: a dark back and a paler side
 float bo=smoothstep(.008,-.008,y-bw)*step(-.77,x);
 float tl=step(x,-.66)*step(-1.1,x)*smoothstep(.012,-.012,y-(.018+(-.66-x)*.42))*smoothstep(-.01,.02,x+1.08-y*.55);
 vec2 f=vec2(x-.30,y-.13);float pf=smoothstep(.01,-.01,length(vec2(f.x*.75+f.y*.75,(f.y-f.x)*.42)*vec2(1.,2.6)+vec2(.04,0.))-.085);vec2 f2=vec2(x+.22,y-.10);pf=max(pf,smoothstep(.01,-.01,length(vec2(f2.x*.7+f2.y*.7,(f2.y-f2.x)*1.3))-.05));
-vec3 bk=mix(vec3(.05,.055,.028),vec3(.30,.10,.03),step(.8,vS)),sd=mix(vec3(.26,.24,.14),vec3(.72,.33,.12),step(.8,vS));float sc=.5+.5*sin(x*62.+cos(y*70.)*1.6);c=mix(bk,sd,smoothstep(.15,.95,y/max(bw,.01)))*(.8+.35*mix(.5,sc,smoothstep(1.6,.5,fw*62.))*smoothstep(.72,.5,x));c*=1.-.45*smoothstep(.012,0.,y)*step(x,.45);
+vec3 bk=mix(vec3(.05,.055,.028),vec3(.30,.10,.03),step(.8,vS)),sd=mix(vec3(.15,.145,.075),vec3(.72,.33,.12),step(.8,vS));float sc=.5+.5*sin(x*62.+cos(y*70.)*1.6);c=mix(bk,sd,smoothstep(.15,.95,y/max(bw,.01)))*(.8+.35*mix(.5,sc,smoothstep(1.6,.5,fw*62.))*smoothstep(.72,.5,x));float sp=noise(vec2(x,p.y)*vec2(7.,9.)+vS*57.);c=vS>.8?mix(c,vec3(.80,.74,.62),smoothstep(.58,.68,sp)*.85):c*(.70+.55*sp);c*=1.-.45*smoothstep(.012,0.,y)*step(x,.45);
 if(length(vec2(x-.80,y-.068))<.02)c=vec3(.005);float fin=max(tl*.62,pf*.55);al=max(bo*.96,fin);c=mix(mix(vec3(.11,.09,.05),vec3(.5,.18,.06),step(.8,vS)),c,bo);if(al<.01)discard;o=vec4(pow(c,vec3(1./2.2))*al,al);}`;
 // soft lights: fireflies, lanterns, the glow of an open lily
 const GLOWV=COM+`layout(location=0) in vec4 a0;layout(location=1) in vec4 a1;out vec2 vU;out vec3 vC;
@@ -546,7 +546,8 @@ I.weed.set(wd);
 pads=[];lil.forEach(([x,y],k)=>{pads.push([x,y,need+.9,R()*6.28,0,.3+.4*R(),k]);const n=2+Math.floor(R()*3),a0=R()*6.28;for(let j=0;j<n;j++){const a=a0+j*6.28/n+R()*.7,r=1.6+1.7*R(),d=need+1.1+r*(.95+.3*R()),px=x+Math.cos(a)*d,py=y+Math.sin(a)*d;if(shoreAt(px,py)>r&&clear(px,py,r+.4)&&!pads.some(p=>p[6]<0&&Math.hypot(p[0]-px,p[1]-py)<p[2]+r))pads.push([px,py,r,R()*6.28,1+j,R(),-1-k])}});qs.forEach(([x,y])=>pads.push([x,y,4.1,R()*6.28,0,.5,-99]));
 const pt=[];lil.forEach((_,k)=>{for(const[w,c]of[[0,9],[1,8],[2,7],[3,48]])for(let j=0;j<c;j++)pt.push(k,w,(j+(w%2)*.5+R()*.12)/c*6.283,R(),0,0,0,0)});I.petal.set(pt);
 const st=[];const put=(x,y,r,z,sq)=>st.push(x,y,r,z,R(),R(),sq||.8,0);for(const a of L.rocks||[])big(a,st,R);
-for(const a of L.walls||[]){const dx=a[2]-a[0],dy=a[3]-a[1],len=Math.hypot(dx,dy),w=a[4],n=Math.max(1,Math.round(len/(w*1.15)));for(let k=0;k<=n;k++){const t=k/n,x=a[0]+.5+dx*t,y=a[1]+.5+dy*t;put(x+(R()-.5)*.6,y+(R()-.5)*.6,w*(1.08+.24*R()),-.5+R()*1.0,.62+.3*R());if(k<n)for(const sg of[-1,1])put(x+dx/len*w*.45-dy/len*sg*w*.52,y+dy/len*w*.45+dx/len*sg*w*.52,w*(.42+.26*R()),-.1+R()*.5,.8)}}
+for(const a of L.walls||[]){const dx=a[2]-a[0],dy=a[3]-a[1],len=Math.hypot(dx,dy),w=a[4],n=Math.max(1,Math.round(len/(w*1.32)));for(let k=0;k<=n;k++){const t=k/n,x=a[0]+.5+dx*t,y=a[1]+.5+dy*t;const sd=(k&1?1:-1)*(R()<.8?1:-1),of=k&&k<n?w*(.08+.34*R()):0,nx=-dy/len*sd,ny=dx/len*sd;put(x+nx*of,y+ny*of,w*1.2-of*.75,-.7+R()*1.2,.55+.45*R());   // a big one on this side, two smaller between it and the next
+if(k<n)for(let q=0;q<2;q++){const o=(q?1:-1)*w*(.50+.20*R()),al=w*(.45+.35*R());put(x+dx/len*al+nx*o,y+dy/len*al+ny*o,w*(.42+.30*R()*R()+(q?0:.12)),-.35+R()*.7,.7+.3*R())}}}
 for(let k=0;k<(small?70:150);k++){const a=R()*6.283,q=R()*4-1.8,x=cx+Math.cos(a)*(rx+q),y=cy+Math.sin(a)*(ry+q),s=shoreAt(x,y);if(s<-3.4||s>1.4||fb(x*.06+31,y*.06+sd)<.47)continue;put(x,y,.35+1.25*R()*R(),-.1,.7)}
 I.stone.set(st);
 const dk=[];for(const[wx,wy,wr]of L.weeds||[]){const n=Math.floor(wr*wr*(small?14:34));for(let k=0;k<n;k++){const a=R()*6.283,r=wr*Math.sqrt(R())*1.02,x=wx+.5+Math.cos(a)*r,y=wy+.5+Math.sin(a)*r,c=fb(x*.22+sd,y*.22);if(shoreAt(x,y)<.4||!clear(x,y,.2)||c<.24+.24*Math.pow(r/wr,3)||lil.some(p=>Math.hypot(p[0]-x,p[1]-y)<need+.6))continue;dk.push(x,y,-1,.18+.18*R(),R()*6.28,R()*.7+c*.4,3,0)}}
