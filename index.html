@@ -397,11 +397,16 @@ size=Math.round(css*od);ox=Math.round((w-css)/2*od);oy=Math.round((top+(h-top-bo
 // a picture takes and, where there is strength to spare, builds a richer pond in the background and swaps it in between two throws. If a grade
 // ever freezes or loses the browser, the note left in `pleso-try` is still there on the next visit, and that grade is not tried again for two weeks.
 let WB=null,smooth=true,topTier=2,okT=0,benched=false,LASTP=null,lostN=0;const gfxMode=store.get('pleso-gfx-mode')||'auto';
+const TAB=(()=>{try{return sessionStorage.plesoTab=sessionStorage.plesoTab||String(Math.random()).slice(2)}catch(e){return'0'}})();
 (function(){let name='';const sw=+store.get('pleso-soft')||0;try{if(Date.now()-sw<864e5){name='software';throw 0} // found out within the last day: asking again would freeze the page for a second and a half
 const c=document.createElement('canvas'),x=c.getContext('webgl2',{failIfMajorPerformanceCaveat:true});if(!x){name='software';throw 0} // no graphics card: say so at once, do not spend a second and a half starting an imitation of one
 const e=x.getExtension('WEBGL_debug_renderer_info');name=String(x.getParameter(e?e.UNMASKED_RENDERER_WEBGL:x.RENDERER));const l=x.getExtension('WEBGL_lose_context');if(l)l.loseContext()}catch(e){}
 const soft=/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);smooth=!soft&&!/intel|mali|powervr|adreno.{0,8} [2-5]\d\d/i.test(name);if(soft){topTier=-1;if(Date.now()-sw>=864e5)store.set('pleso-soft',Date.now())}else if(Math.min(screen.width,screen.height)<700||matchMedia('(pointer:coarse)').matches)topTier=1;
+// a richer pond means heavy new programs for the driver while the game is on; graphics built into the processor may choke on them, and the whole browser with it
+if(!soft&&(!smooth||/radeon(\(tm\))? graphics|vega \d/i.test(name)))topTier=0;
 const was=store.get('pleso-try');if(was){store.set('pleso-max',(+was-1)+'|'+Date.now());store.set('pleso-gfx',Math.max(0,+was-1));store.set('pleso-try','')}
+// `pleso-live` is renewed every two seconds and wiped when the page is left. Still there on the next visit: the last one froze or crashed, so go one grade lower
+const v=(store.get('pleso-live')||'').split('|');if(v[1]&&(v[2]===TAB||Date.now()-v[1]>10000)){const t=Math.max(-1,+v[0]-1);store.set('pleso-max',t+'|'+Date.now());store.set('pleso-live','')}
 const m=(store.get('pleso-max')||'').split('|');if(m[1]&&Date.now()-m[1]<12096e5)topTier=Math.min(topTier,+m[0])})();
 let born=0; // when the pond being built was ordered
 function build(t){okT=0;born=performance.now();if(t>=0)store.set('pleso-try',t);const sheet=()=>{const c=document.createElement('canvas');c.id='gl';glc.replaceWith(c);glc=c;watch(c)};try{if(t>=0){if(WA&&WA.tier<0)sheet();return Water(glc,t,smooth)}}catch(e){console.error(e);return null}sheet();return FlatWater(glc)}
@@ -425,7 +430,7 @@ if(!WA.ready()||document.hidden||WA.gl&&WA.gl.isContextLost())return;if(stage.cl
 if(okT>4&&okT-dt<=4){store.set('pleso-try','');if(WA.tier>=0)store.set('pleso-gfx',WA.tier)}
 if(!benched&&okT>1&&LASTP&&state==='idle'&&gfxMode==='auto'){benched=true;if(WA.tier>=topTier||WA.tier<0)return;const ms=WA.bench(LASTP,3),k=GCOST[WA.tier];let t=WA.tier;while(t<topTier&&ms*GCOST[t+1]/k<13)t++;window.__gfx=[WA.tier,+ms.toFixed(1),t];if(t>WA.tier)grade(t)}}
 const GCOST=[1,2,4]; // how much dearer one picture of each grade is; measured 1 : 1.3 : 1.4 on a strong machine, doubled and more for weak ones
-const unlook=()=>store.set('pleso-try','');addEventListener('pagehide',unlook);document.addEventListener('visibilitychange',()=>{if(document.hidden)unlook()});
+const unlook=()=>{store.set('pleso-try','');store.set('pleso-live','')};addEventListener('pagehide',unlook);document.addEventListener('visibilitychange',()=>{if(document.hidden)unlook()});
 addEventListener('resize',resize);resize();
 const refill=()=>{water(lostN>1?-1:Math.max(0,Math.min(topTier,WA.tier-1)));fill();reQ=1};
 function watch(cv){cv.addEventListener('webglcontextlost',e=>{if(cv!==glc)return;e.preventDefault();lostN++;benched=true;if(WB){WB=null}if(WA.tier>0)store.set('pleso-gfx',WA.tier-1);const c=glc;setTimeout(()=>{if(glc===c&&WA.tier>=0&&lostN){const x=c.getContext('webgl2');if(x&&x.isContextLost()&&!document.hidden){WA.free();WA=build(-1);fill();reQ=1}}},9000)});
@@ -582,10 +587,13 @@ cx.putImageData(im,0,0);e.img=c;e.run=null;e.age=0;(e.memo=e.memo||{})[e.pk||'']
 const FAR=(()=>{try{const src=document.currentScript.textContent,core=src.slice(src.indexOf('//CORE'+'>'),src.indexOf('//<'+'CORE'));
 const work=()=>{let q=[],key='',on=0;const turn=()=>{const t0=performance.now();while(q.length&&performance.now()-t0<24){const j=q[0],e=j.e,n=e.n;echoTick(e);if(n>=j.from&&(j.every===1||n&1)){if(j.T)echoRead(e,j.step,(i,v)=>{if(!j.r[i]&&Math.abs(v)>=j.T)j.r[i]=n+1});else if(j.b)echoRead(e,j.step,(i,v)=>{const w=Math.abs(v+j.b[n]);if(w>j.r[i])j.r[i]=w});else echoRead(e,j.step)}
 if(e.n>=STEPS){q.shift();postMessage({id:j.id,n:e.n,r:j.b||j.T?j.r:e.m})}}if(q.length){postMessage({id:q[0].id,n:Math.min(STEPS-1,q[0].e.n)});setTimeout(turn)}else on=0};
-onmessage=({data:d})=>{if(d.key!==key){key=d.key;q=[];buildLevel(d.L,d.stone)}q=q.filter(j=>d.live.includes(j.id));const j={...d.job,e:echoNew(d.job.x,d.job.y),r:new Float32Array(N*N)};if(d.job.first){const k=q.findIndex(x=>!x.first);q.splice(k<0?q.length:k,0,j)}else q.push(j);if(!on){on=1;turn()}}};
+// takes one thing out of the pond at a time and runs the same drop again
+const reason=({L,stone,drops,k,was})=>{const V=[];if(L.weeds)V.push(['weeds',{...L,weeds:null},stone]);if(L.rocks)V.push(['rocks',{...L,rocks:null},stone]);if(stone)V.push(['stone',{...L,stone:null},null]);if(L.walls)V.push(['walls',{...L,walls:null},stone]);if(L.lands)V.push(['lands',{...L,lands:null},stone]);
+let best=1.12,id='far';for(const[n,v,s]of V){buildLevel(v,s);simReset();for(const[x,y]of drops)simDrop(x,y);for(let i=0;i<STEPS;i++)simTick();const r=MX[k]/was;if(r>best){best=r;id=n}}return id};
+let now=null;onmessage=({data:d})=>{if(d.why){const id=reason(d.why);if(now)buildLevel(now.L,now.stone);postMessage({id:d.id,why:id});return}now=d;if(d.key!==key){key=d.key;q=[];buildLevel(d.L,d.stone)}q=q.filter(j=>d.live.includes(j.id));const j={...d.job,e:echoNew(d.job.x,d.job.y),r:new Float32Array(N*N)};if(d.job.first){const k=q.findIndex(x=>!x.first);q.splice(k<0?q.length:k,0,j)}else q.push(j);if(!on){on=1;turn()}}};
 const u=URL.createObjectURL(new Blob([core+'\n('+work+')()'],{type:'text/javascript'})),w=new Worker(u),runs=new Map();let id=0,alive=true;
-w.onmessage=({data:d})=>{const e=runs.get(d.id);if(!e)return;e.n=d.n;if(d.r){e.r=d.r;runs.delete(d.id)}};w.onerror=e=>{e.preventDefault();alive=false;for(const x of runs.values()){x.job=0;x.n=0}runs.clear()};
-return{ok:()=>alive,ask(e,job){if(e.job)return;const used=new Set(echoes.map(x=>x.run).concat(sol?sol.jobs.map(x=>x.e):[]));for(const[k,x]of runs)if(!used.has(x))runs.delete(k);e.job=++id;runs.set(id,e);const L=LEVELS[lvI];w.postMessage({key:lvI+'|'+STONE,L,stone:STONE,live:[...runs.keys()],job:{id,x:e.x,y:e.y,from:14,every:1,step:3,...job}})}}}catch(e){return{ok:()=>false}}})();
+let asked=null;w.onmessage=({data:d})=>{if(d.why){if(asked&&asked.id===d.id)asked.f(d.why);return}const e=runs.get(d.id);if(!e)return;e.n=d.n;if(d.r){e.r=d.r;runs.delete(d.id)}};w.onerror=e=>{e.preventDefault();alive=false;for(const x of runs.values()){x.job=0;x.n=0}runs.clear()};
+return{ok:()=>alive,why(q,f){asked={id:++id,f};w.postMessage({id,why:q})},ask(e,job){if(e.job)return;const used=new Set(echoes.map(x=>x.run).concat(sol?sol.jobs.map(x=>x.e):[]));for(const[k,x]of runs)if(!used.has(x))runs.delete(k);e.job=++id;runs.set(id,e);const L=LEVELS[lvI];w.postMessage({key:lvI+'|'+STONE,L,stone:STONE,live:[...runs.keys()],job:{id,x:e.x,y:e.y,from:14,every:1,step:3,...job}})}}}catch(e){return{ok:()=>false}}})();
 function echoStep(dt){const pk=planKey();for(const e of echoes)if((e.pk||'')!==pk){e.pk=pk;common=null;e.path=null;const o=e.memo&&e.memo[pk];if(o){e.img=o.img;e.F=o.F;e.S=o.S;e.D=o.D;e.run=null}else{e.run=echoNew(e.x,e.y);e.img=null;e.F=null;e.m2=pk?new Float32Array(N*N):null}}
 const ready=!pk||planBase().top;if(state==='idle')meet();if(common)common.age+=dt;
 for(const e of echoes){e.age+=dt;if(!e.run||!ready)continue;const bk=pk&&base.b[e.q?BUOYS.length+e.k:e.k],m2=e.m2;if(FAR.ok()){FAR.ask(e.run,bk?{b:bk,step:1,every:2}:{});if(e.run.r){if(bk)m2.set(e.run.r);else e.run.m=e.run.r;echoDone(e);return}continue}
@@ -613,13 +621,11 @@ if(STONE){const[x,y,r]=STONE,a=.6+.4*Math.sin(now/400),cx=(x+.5)*K,cy=(y+.5)*K;g
 if(state==='done'&&why){for(const p of why.paths)drawPath(p,K,px,now,why.q?QCOL:'255,190,110',.95,3);const a=.5+.5*Math.sin(now/220);g.strokeStyle='rgba('+(why.q?QCOL:'255,190,110')+','+(.4+.6*a)+')';g.lineWidth=3*px;g.beginPath();g.arc((why.x+.5)*K,(why.y+.5)*K,(6.4+.6*a)*K,0,7);g.stroke()}}
 const hexRgb=h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16)).join(',');
 // replays the same drop unseen with one thing taken away; whatever brings the wave back most is what robbed it
-function explain(k,q){const keep=[U.slice(),P.slice(),Q.slice(),MX.slice(),ARR.slice(),MQ.slice(),STEP],L=LV,st=STONE,p=(q?QS:BUOYS)[k],val=()=>q?MQ[k]:MX[k];
-const was=q?keep[5][k]:keep[3][k],trial=(v,s2)=>{buildLevel(v,s2);if(!s2)STONE=null;simReset();dropAll();for(let n=0;n<STEPS;n++)simTick();return val()/was};
-let best=1.12,id='far';if(!q){const V=[];if(L.weeds)V.push(['weeds',{...L,weeds:null},st]);if(L.rocks)V.push(['rocks',{...L,rocks:null},st]);if(st)V.push(['stone',{...L,stone:null},null]);if(L.walls)V.push(['walls',{...L,walls:null},st]);if(L.lands)V.push(['lands',{...L,lands:null},st]);
-for(const[n,v,s2]of V){const r=trial(v,s2);if(r>best){best=r;id=n}}}
-buildLevel(L,st);U.set(keep[0]);P.set(keep[1]);Q.set(keep[2]);[,,,MX,ARR,MQ,STEP]=keep;
-why={x:p[0],y:p[1],k,q,id,paths:drops.map(([x,y])=>pathTo(travel(x,y),p[0],p[1]))};
-return q?'':{far:tr('Воно задалеко: дорогою хвиля ослабла.','It is too far: the wave grew weak on the way.'),weeds:tr('Хвилю загасила ряска.','The duckweed ate the wave.'),rocks:tr('Його затулив камінь.','A rock is in the way.'),stone:tr('Його затулив ваш камінь.','Your own stone is in the way.'),walls:tr('Його закрила стіна.','A wall is in the way.'),lands:tr('Його закрив берег.','The shore is in the way.')}[id]}
+// It takes up to five whole runs of the wave, so the second thread does it: here it would stop the picture for seconds on a slow computer.
+// The lily is marked at once, the reason joins the text when it is known; without a second thread the text goes without it
+function explain(k,q,tell){const p=(q?QS:BUOYS)[k],mine=why={x:p[0],y:p[1],k,q,paths:drops.map(([x,y])=>pathTo(travel(x,y),p[0],p[1]))};if(q||!FAR.ok())return;
+FAR.why({L:LV,stone:STONE,drops,k,was:MX[k]},id=>{if(why!==mine||state!=='done')return;
+tell({far:tr('Воно задалеко: дорогою хвиля ослабла.','It is too far: the wave grew weak on the way.'),weeds:tr('Хвилю загасила ряска.','The duckweed ate the wave.'),rocks:tr('Його затулив камінь.','A rock is in the way.'),stone:tr('Його затулив ваш камінь.','Your own stone is in the way.'),walls:tr('Його закрила стіна.','A wall is in the way.'),lands:tr('Його закрив берег.','The shore is in the way.')}[id])})}
 function heat(s){return s<0?'rgba(255,255,255,.6)':s>=1?'#7be0a0':s>=.85?'#ff9d4d':s>=.6?'#f2cf5b':'#8fb4d6'}
 function label(t,x,y,px,col){g.font='600 '+Math.round(14*px)+'px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=3.5*px;g.strokeStyle='rgba(8,24,32,.85)';g.strokeText(t,x,y);g.fillStyle=col||'#fff';g.fillText(t,x,y)}
 let odd=0;
@@ -668,7 +674,7 @@ const tg=[60+(fx-60)*f,60-3*k+(fy-60+3*k)*f,0],cp=[tg[0]+d2*Math.cos(el2)*Math.s
 const w=Math.min(1,k*5),up=[0,-(1-w),w],ul=Math.hypot(up[1],up[2]);
 const r=glc.width/innerWidth,od=ov.width/innerWidth,h0=size/od/2,h1=Math.min(innerHeight*.62,Math.max(h0,innerWidth*.5)),m2=Math.min(1,k*1.4);
 return{cp,ct:tg,up:[0,up[1]/ul,up[2]/ul],f:d2/(ex*(1-0.80*f)),cx:((ox/od+h0)*(1-m2)+innerWidth/2*m2)*r,cy:((oy/od+h0)*(1-m2)+innerHeight/2*m2)*r,half:(h0*(1-m2)+h1*m2)*r}}
-function steps(dt,limit){acc+=dt*SPEED*tscale;let n=0;while(acc>=1&&(!limit||STEP<STEPS)&&n<(tscale>1?48:18)){simTick();acc-=1;n++}if(acc>3)acc=0}
+function steps(dt,limit){acc+=dt*SPEED*tscale;const t0=performance.now();let n=0;while(acc>=1&&(!limit||STEP<STEPS)&&n<(tscale>1?48:18)&&(n%4||performance.now()-t0<12)){simTick();acc-=1;n++}if(acc>3)acc=0}
 function finale(dt,now){finT+=dt;
 if(phase==='A'){tscale=Math.max(0.14,1-finT/0.3*0.86);steps(dt);const n=Math.floor(finT/0.28);if(n>win.n&&win.n<BUOYS.length){const b=BUOYS[litOrder[win.n]??win.n];bursts.push({x:b[0],y:b[1],t:0});win.n++}
 if(finT>0.35+0.28*BUOYS.length){phase='B';finT=0;camGoal=1;camDur=1.9;finGoal=0.45;closing=true;stage.classList.add('fin')}}
@@ -703,13 +709,14 @@ const FI=[];for(const f of fish)FI.push(f.x+.5,f.y+.5,f.a,3.1*f.s,-f.ph,f.s%.1*1
 rainK+=((state==='run'||state==='win'?.35:1)-rainK)*Math.min(1,dt*3); // the drizzle steps back while the player watches the wave
 const pic={now,U,rain:rainK,part:dropAt&&state==='win'?[dropAt[0]+.5,dropAt[1]+.5,ease(camK)]:[0,0,0],wave:waveH(),cam:camera(),fin,tilt:Math.min(1,ease(camK)*1.5),drop:[dropAt?dropAt[0]+.5:0,dropAt?dropAt[1]+.5:0,dropT,dropOn],trains,skaters,fish:FI,ell:EL,frogs:FRG,wings:WNG,flat:FL,glow:GL,lil:BUOYS.map(([x,y],k)=>({x:x+.5,y:y+.5,show:BUOYS[k].show||0,lit:wasLit[k]&&!closing?Math.min(1,(now-wasLit[k])/500):0}))};const si=standIn(now);if(WA.tier<0||si){const q=(si?si.c:glc).width/ov.width;pic.unit=size/N*q;pic.x0=ox*q;pic.y0=oy*q;pic.frogs3=[];for(let k=0;k<FRG.length;k+=8)pic.frogs3.push(FRG.slice(k,k+8));pic.fish=[];for(let k=0;k<FI.length;k+=8)pic.fish.push(FI.slice(k,k+8))}LASTP=pic;if(si)si.w.frame(pic);WA.frame(si?{...pic,fish:FI}:pic);
 // a slow machine gets fewer pixels, never fewer frames
-if(document.hidden||resting(now)||covered()){seen=0;slow=0}else{seen++;slow+=dt;if(seen>=90||slow>=2.5&&seen>=20){const m=slow/seen;if(m>.024&&!WB&&WA.tier>=0&&WA.ready()&&now>calm&&(WA.bench(LASTP,2)>m*550||(calm=now+15000,false))){if(m>.055&&WA.tier>0)grade(WA.tier-1);else if(m>.024&&qual>(WA.tier>0?.6:.45)){qual=Math.max(.45,qual*(m>.045?.7:.85));reQ=1}else if(m>.024&&WA.tier>0)grade(WA.tier-1);else if(m>.09&&WA.tier===0){store.set('pleso-max','-1|'+(Date.now()-12096e5+864e5));grade(-1)}}seen=0;slow=0}}}
-let was='',calm=0; // calm: pictures come rarely, but not because drawing is slow (a battery saver, a covered window): leave the quality alone for a while
+if(document.hidden||resting(now)||covered()){seen=0;slow=0}else{seen++;slow+=dt;if(seen>=90||slow>=2.5&&seen>=20){const m=slow/seen;if(m>.024&&!WB&&WA.tier>=0&&WA.ready()&&now>calm&&((heavy=WA.bench(LASTP,2))>m*550||(calm=now+15000,false))){if(heavy>120){store.set('pleso-max','-1|'+(Date.now()-12096e5+864e5));grade(-1)}else if(m>.055&&WA.tier>0)grade(WA.tier-1);else if(m>.024&&qual>(WA.tier>0?.6:.45)){qual=Math.max(.45,qual*(m>.045?.7:.85));reQ=1}else if(m>.024&&WA.tier>0)grade(WA.tier-1);else if(m>.09&&WA.tier===0){store.set('pleso-max','-1|'+(Date.now()-12096e5+864e5));grade(-1)}}seen=0;slow=0}}}
+let was='',heavy=0,calm=0; // heavy: how long one picture takes, ms; far too long means no stairs, straight to the simplest pond
+// calm: pictures come rarely, but not because drawing is slow (a battery saver, a covered window): leave the quality alone for a while
 // nobody has touched the pond for a while and nothing in it is going on: half the pictures do, the fan stays quiet
 let touched=0;for(const t of['pointerdown','pointermove','keydown','wheel','focus'])addEventListener(t,()=>{touched=performance.now()},{capture:true,passive:true});
 const resting=now=>now-touched>20000&&(state==='idle'||state==='card'||state==='done'&&STEP>=STEPS*3)&&!auto&&echoes.every(e=>e.age>8)&&camK===camGoal&&foc===focGoal&&!WB;
 const covered=()=>state!=='run'&&state!=='win'&&state!=='fall'&&menuEl.classList.contains('on'),menuEl=$('menu'); // the list of ponds hides the water: ten pictures a second behind it are plenty
-function frame(now){if(now-last<(covered()?95:resting(now)?27:10.4)&&now>=last){requestAnimationFrame(frame);return} // sixty pictures a second are enough for water; a faster screen would only heat the machine
+function frame(now){if(now-last<(covered()?95:resting(now)?27:10.4)&&now>=last)return // sixty pictures a second are enough for water; a faster screen would only heat the machine
 const dt=Math.max(0,Math.min(0.1,(now-last)/1000));last=now;   // a slow phone draws fewer frames, but its water keeps the same pace down to ten a second
 camK+=Math.sign(camGoal-camK)*Math.min(Math.abs(camGoal-camK),dt/camDur);
 foc+=Math.sign(focGoal-foc)*Math.min(Math.abs(focGoal-foc),dt/(focGoal?1.1:2.2));fly+=(flyGoal-fly)*Math.min(1,dt*0.7);
@@ -724,13 +731,16 @@ else if(state==='run'){steps(dt*(LV.tune||tscale>1?1:.55+.45*Math.min(1,Math.max
 else if(MX.every(v=>v>=T)){if(!LV.tune){if(!QS.length||STEP>=STEPS)win();else{tscale=3;say(tr('Латаття розкрилися. Тихо: хвиля ще не вщухла біля жабки…','The lilies are open. Hush: the wave near the frog has not settled yet…'))}}else{const j=judge();lastJ=j;if(j.ok){stars=j.err<=7?3:j.err<=13?2:1;win()}else{state='done';score();say((j.ord.every((k,i)=>LV.tune.f[k]===LV.tune.f[i])?tr('Порядок правильний, але ритм не той: порівняйте смужки «треба» і «вийшло».','Right order, wrong rhythm: compare the “goal” and “was” rows.'):tr('Ноти прозвучали не в тому порядку. Цифри біля латать показують, як вийшло.','The notes came in the wrong order. The numbers show what happened.')))}}}
 else if(STEP>=STEPS&&LV.tune){state='done';score();lastJ=judge();say(tr('Хвиля не дійшла до всіх латать. Спробуйте з іншого місця.','The wave did not reach every lily. Try another spot.'))}
 else if(STEP>=STEPS){state='done';score();lastRes=MX.map(v=>v/T);const lit=MX.filter(v=>v>=T).length,low=Math.min(99,Math.round(Math.min(...lastRes)*100));
-const wk=lastRes.indexOf(Math.min(...lastRes)),because=explain(wk,0);
-say((BUOYS.length>1?tr('Розкрилося '+lit+' з '+BUOYS.length+'. Позначене латаття отримало ','Opened '+lit+' of '+BUOYS.length+'. The marked lily got '):tr('Латаття отримало ','The lily got '))+low+tr('% хвилі. ','% of the wave it needs. ')+because+(low>=85?tr(' Майже!',' Almost!'):''))}}
+const wk=lastRes.indexOf(Math.min(...lastRes)),text=because=>say((BUOYS.length>1?tr('Розкрилося '+lit+' з '+BUOYS.length+'. Позначене латаття отримало ','Opened '+lit+' of '+BUOYS.length+'. The marked lily got '):tr('Латаття отримало ','The lily got '))+low+tr('% хвилі. ','% of the wave it needs. ')+because+(low>=85?tr(' Майже!',' Almost!'):''));text('');explain(wk,0,text)}}
 else if(state==='done'&&STEP<STEPS*3){simTick();simTick()}
 if(state==='run'&&STEP>430&&tscale===1)tscale=2;if(state==='idle'){if(solStep())echoStep(dt)}if(splash)splash.t+=dt*2;around(dt);
 tend(dt);picture(now,dt);
 if(state!==was){was=state;if(state==='done')subText()}
-overlay(now);requestAnimationFrame(frame)}
+overlay(now)}
+// the next picture is ordered before this one is drawn: an error costs one picture, not the game. If they all fail, the simplest pond takes over
+let failed=0,beat=0;
+function loop(now){requestAnimationFrame(loop);try{frame(now);failed=0}catch(e){if(failed++<3)console.error(e);if(failed===30&&WA.tier>=0)try{WB=null;grade(-1)}catch(q){}}
+if(now-beat>2000&&!document.hidden){beat=now;store.set('pleso-live',WA.tier+'|'+Date.now()+'|'+TAB)}}
 function cell(e){const od=ov.width/innerWidth;return[Math.floor((e.clientX*od-ox)/size*N),Math.floor((e.clientY*od-oy)/size*N)]}
 const onStone=(x,y)=>!!STONE&&state==='idle'&&Math.hypot(x-STONE[0],y-STONE[1])<STONE[2]+2;
 function canStone(x,y){const L=LV,r=STONE[2],[cx,cy,rx,ry]=L.pond;if(((x-cx)/(rx-r))**2+((y-cy)/(ry-r))**2>=1)return 0;for(const[a,b]of BUOYS.concat(QS))if(Math.hypot(a-x,b-y)<r+5.5)return 0;for(const[a,b,q]of(L.rocks||[]).concat(L.lands||[]))if(Math.hypot(a-x,b-y)<r+q)return 0;return 1}
@@ -755,5 +765,5 @@ if(state==='card'){if(e.code==='Enter'||e.code==='Space'){e.preventDefault();beg
 if(e.code==='Space'&&state==='win'){e.preventDefault();skipRep()}if(e.code==='KeyM'){e.preventDefault();listen()}if(e.code==='KeyR'){e.preventDefault();reset()}if(e.code==='KeyH'){e.preventDefault();hint()}if(e.code==='KeyN'&&state==='win'){e.preventDefault();next()}});
 window.__test={level:i=>{setLevel(i);begin()},echo:(k,q)=>{const p=(q?QS:BUOYS)[k];echoGo({x:p[0],y:p[1],k,q:q||0})},stone:(x,y)=>{moveStone(x,y);dropStone()},drop:(x,y,x2,y2)=>{reset();camK=0;fin=0;plan=x2?[[x,y],[x2,y2]]:null;drop(x,y)},hover:(x,y)=>{hover=x==null?null:[x,y]},
 fast:()=>{while(state==='run'&&STEP<STEPS&&!MX.every(v=>v>=T))simTick()},state:()=>[lvI,state,phase,STEP,+camK.toFixed(2),+finT.toFixed(1),MX.map(v=>+(v/T).toFixed(2))]};
-setLevel(Math.min(LEVELS.length-1,Math.max(0,+(store.get('pleso-level2')||0)||0)));requestAnimationFrame(frame);
+setLevel(Math.min(LEVELS.length-1,Math.max(0,+(store.get('pleso-level2')||0)||0)));requestAnimationFrame(loop);
 </script></body></html>
