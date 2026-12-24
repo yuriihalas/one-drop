@@ -159,7 +159,7 @@ return h*amp*.98/sqrt(1.+r*.42);}
 float Hs(vec2 s){const float a=.8;return .25*(Hb(s+vec2(a,a))+Hb(s+vec2(-a,a))+Hb(s+vec2(a,-a))+Hb(s-vec2(a,a)));}
 uniform float uRain;
 // drizzle: in every square of the pond a small drop falls now and then and leaves one quick, short-lived ring
-float drizzle(vec2 s){float h=0.;for(int l=0;l<2;l++){float fl=float(l);vec2 p=s/7.5+fl*vec2(.47,.61),i=floor(p),f=fract(p);float T=uT/1.9+hash(i+fl*17.3),k=mod(floor(T),97.),t=fract(T)*1.9;if(t>.55)continue;
+float drizzle(vec2 s){float h=0.;for(int l=0;l<2;l++){float fl=float(l);vec2 p=s/7.5+fl*vec2(.47,.61),i=floor(p),f=fract(p);float T=uT/3.1+hash(i+fl*17.3),k=mod(floor(T),97.),t=fract(T)*3.1;if(t>.55)continue;
 vec2 c=.36+.28*vec2(hash(i*1.3+k*.71+fl),hash(i*1.7+k*.37+5.));float d=length(f-c)*7.5-t*5.5;h+=.24*cos(d*3.1)*exp(-d*d*1.1)*exp(-t*3.4)*smoothstep(.55,.35,t);}return h*uRain;}
 float high(vec2 s){float h=Hs(s)*uWave;if(uRain>.01)h+=drizzle(s);for(int i=0;i<12;i++){if(uE[i].w<=0.)continue;float r=length(s-uE[i].xy);h+=train(r,uE[i].z,uE[i].w);}h=splMix(h,s);
 for(int i=0;i<6;i++){if(uPad[i].z<=0.)continue;float d=length(s-uPad[i].xy)-uPad[i].z;h+=.11*exp(-max(d,0.)/.55);}            // water climbs a little at a leaf's rim

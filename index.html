@@ -66,7 +66,7 @@ kbd{font:inherit;font-size:12px;border:1px solid currentColor;opacity:.55;border
 <div id="top"><b id="lvname"></b><button id="lang"></button><button id="ponds"></button><button id="snd"></button></div>
 <div id="bar"><div id="tell"><div id="msg"></div><div id="sub"></div></div><button id="listen"></button><button id="hint"></button><button id="again"></button><button id="next" class="go"></button></div>
 <div id="menu"><div><div id="mtop"><b id="mname"></b><button id="mclose"></button></div><div id="mbody"></div></div></div>
-<script src="water.js?v=2412Z"></script>
+<script src="water.js?v=2413A"></script>
 <script>
 //CORE>
 const N=120,STEPS=760,DAMP=0.9982,RB=10,DISP=0.07;
@@ -674,12 +674,13 @@ const FI=[];for(const f of fish)FI.push(f.x+.5,f.y+.5,f.a,3.1*f.s,-f.ph,f.s%.1*1
 rainK+=((state==='run'||state==='win'?.35:1)-rainK)*Math.min(1,dt*3); // the drizzle steps back while the player watches the wave
 const pic={now,U,rain:rainK,part:dropAt&&state==='win'?[dropAt[0]+.5,dropAt[1]+.5,ease(camK)]:[0,0,0],wave:waveH(),cam:camera(),fin,tilt:Math.min(1,ease(camK)*1.5),drop:[dropAt?dropAt[0]+.5:0,dropAt?dropAt[1]+.5:0,dropT,dropOn],trains,skaters,fish:FI,ell:EL,frogs:FRG,wings:WNG,flat:FL,glow:GL,lil:BUOYS.map(([x,y],k)=>({x:x+.5,y:y+.5,show:BUOYS[k].show||0,lit:wasLit[k]&&!closing?Math.min(1,(now-wasLit[k])/500):0}))};const si=standIn(now);if(WA.tier<0||si){const q=(si?si.c:glc).width/ov.width;pic.unit=size/N*q;pic.x0=ox*q;pic.y0=oy*q;pic.frogs3=[];for(let k=0;k<FRG.length;k+=8)pic.frogs3.push(FRG.slice(k,k+8));pic.fish=[];for(let k=0;k<FI.length;k+=8)pic.fish.push(FI.slice(k,k+8))}LASTP=pic;if(si)si.w.frame(pic);WA.frame(si?{...pic,fish:FI}:pic);
 // a slow machine gets fewer pixels, never fewer frames
-if(document.hidden||resting(now)){seen=0;slow=0}else{seen++;slow+=dt;if(seen>=90||slow>=2.5&&seen>=20){const m=slow/seen;if(m>.024&&!WB&&WA.tier>=0&&WA.ready()&&now>calm&&(WA.bench(LASTP,2)>m*550||(calm=now+15000,false))){if(m>.055&&WA.tier>0)grade(WA.tier-1);else if(m>.024&&qual>(WA.tier>0?.6:.45)){qual=Math.max(.45,qual*(m>.045?.7:.85));reQ=1}else if(m>.024&&WA.tier>0)grade(WA.tier-1);else if(m>.09&&WA.tier===0){store.set('pleso-max','-1|'+(Date.now()-12096e5+864e5));grade(-1)}}seen=0;slow=0}}}
+if(document.hidden||resting(now)||covered()){seen=0;slow=0}else{seen++;slow+=dt;if(seen>=90||slow>=2.5&&seen>=20){const m=slow/seen;if(m>.024&&!WB&&WA.tier>=0&&WA.ready()&&now>calm&&(WA.bench(LASTP,2)>m*550||(calm=now+15000,false))){if(m>.055&&WA.tier>0)grade(WA.tier-1);else if(m>.024&&qual>(WA.tier>0?.6:.45)){qual=Math.max(.45,qual*(m>.045?.7:.85));reQ=1}else if(m>.024&&WA.tier>0)grade(WA.tier-1);else if(m>.09&&WA.tier===0){store.set('pleso-max','-1|'+(Date.now()-12096e5+864e5));grade(-1)}}seen=0;slow=0}}}
 let was='',calm=0; // calm: pictures come rarely, but not because drawing is slow (a battery saver, a covered window): leave the quality alone for a while
 // nobody has touched the pond for a while and nothing in it is going on: half the pictures do, the fan stays quiet
 let touched=0;for(const t of['pointerdown','pointermove','keydown','wheel','focus'])addEventListener(t,()=>{touched=performance.now()},{capture:true,passive:true});
 const resting=now=>now-touched>20000&&(state==='idle'||state==='card'||state==='done'&&STEP>=STEPS*3)&&!auto&&echoes.every(e=>e.age>8)&&camK===camGoal&&foc===focGoal&&!WB;
-function frame(now){if(now-last<(resting(now)?27:10.4)&&now>=last){requestAnimationFrame(frame);return} // sixty pictures a second are enough for water; a faster screen would only heat the machine
+const covered=()=>state!=='run'&&state!=='win'&&state!=='fall'&&menuEl.classList.contains('on'),menuEl=$('menu'); // the list of ponds hides the water: ten pictures a second behind it are plenty
+function frame(now){if(now-last<(covered()?95:resting(now)?27:10.4)&&now>=last){requestAnimationFrame(frame);return} // sixty pictures a second are enough for water; a faster screen would only heat the machine
 const dt=Math.max(0,Math.min(0.1,(now-last)/1000));last=now;   // a slow phone draws fewer frames, but its water keeps the same pace down to ten a second
 camK+=Math.sign(camGoal-camK)*Math.min(Math.abs(camGoal-camK),dt/camDur);
 foc+=Math.sign(focGoal-foc)*Math.min(Math.abs(focGoal-foc),dt/(focGoal?1.1:2.2));fly+=(flyGoal-fly)*Math.min(1,dt*0.7);
