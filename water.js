@@ -122,8 +122,8 @@ out vec2 v;void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2
 const BED=COM+LAWN+`in vec2 v;layout(location=0) out vec4 o;layout(location=1) out vec4 o2;uniform sampler2D uMap;uniform vec4 uDom;
 float seg(vec2 p,vec2 a,vec2 b){vec2 d=b-a;return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.));}
 // stones of one size on a jittered grid: height over the bed, and three random numbers of the stone
-vec4 stones(vec2 p,float dens){vec2 i=floor(p),f=p-i;vec4 b=vec4(0.);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),c=i+g;float r0=hash(c+4.9);if(hash(c+13.1)>dens)continue;
-vec2 h=vec2(hash(c+1.7),hash(c+8.3)),q=f-g-.5-(h-.5)*.55;float sz=.3+.24*r0,a=h.x*6.28,n=atan(q.y,q.x);q=mat2(cos(a),-sin(a),sin(a),cos(a))*q;q.y*=1.15+.5*h.y;
+vec4 stones(vec2 p,float dens){p+=vec2(noise(p*.31+5.),noise(p*.31+23.))*1.1;vec2 i=floor(p),f=p-i;vec4 b=vec4(0.);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=vec2(x,y),c=i+g;float r0=hash(c+4.9);if(hash(c+13.1)>dens)continue;
+vec2 h=vec2(hash(c+1.7),hash(c+8.3)),q=f-g-.5-(h-.5)*.55;float sz=.17+.38*r0*r0+.06*h.y,a=h.x*6.28,n=atan(q.y,q.x);q=mat2(cos(a),-sin(a),sin(a),cos(a))*q;q.y*=1.15+.5*h.y;
 float d=length(q)/sz*(1.+.07*sin(n*3.+a)+.05*sin(n*5.+a*3.)),k=sqrt(max(1.-d*d,0.));k=min(k,.72+.1*h.y);if(k*sz>b.x)b=vec4(k*sz,h,r0);}return b;}
 vec3 stoneCol(vec3 r,vec2 s){vec3 c=mix(vec3(.23,.21,.18),vec3(.42,.37,.29),r.x);c=mix(c,vec3(.36,.22,.15),step(.82,r.y));c=mix(c,vec3(.40,.375,.32),step(.9,r.z));c=mix(c,vec3(.10,.10,.10),step(.86,r.x)*.8);
 return c*(.75+.5*noise(s*6.+r.xy*30.))*(.9+.2*sin(dot(s,vec2(3.,5.))+r.x*9.));}
@@ -258,7 +258,8 @@ float d=max(m.r*DZ+w.x,.05);vec2 k=T.xy/max(-T.z,.12),q=s;for(int i=0;i<(TIER>0?
 float up=d/max(-T.z,.12);vec3 bd=bedLit(q,d,L2);col=bd*exp(-uKa*up);
 vec3 li=softCau(clamp((s+k*d*.5)/N,0.,1.))*4.,sc=uBody*(uSC*uL.z*1.4*(.45+.55*min(li,vec3(2.)))+uAmb*1.3);col+=sc*(1.-exp(-uKa*(up+d*1.2)*.8));
 // the foot of a stone goes on under the water
-float rk=min(m.b,length(s-uStone.xy)-uStone.z);if(rk<5.5){vec2 e=s+k*1.2;float rq=rk+dot(w.yz,vec2(3.,2.))+(noise(e*.8)-.5)*1.8,g=smoothstep(5.2,1.2,rq);col=mix(col,(mix(vec3(.20,.185,.14),vec3(.075,.095,.055),smoothstep(.3,4.2,rq))*(.42+.50*fbm(e*1.3)+.28*noise(mat2(.8,.6,-.6,.8)*e*3.1)+.14*noise(e*6.3))+vec3(0.,.014,.004))*(uSC*uL.z*.55*(.4+.6*li)+uAmb*.9)*vec3(.78,.9,.78),g*.8);}
+float rk=min(m.b,length(s-uStone.xy)-uStone.z);if(rk<6.){vec2 e=s+k*1.2;float ru=noise(e*.55+3.)*2.2+noise(e*1.7)*.9-1.5,rq=rk+dot(w.yz,vec2(3.,2.))+ru,g=smoothstep(3.3,1.9,rq);col*=1.-.34*smoothstep(6.,1.8,rk+ru*.4);
+vec3 fo=mix(vec3(.085,.088,.058),vec3(.026,.042,.022),smoothstep(-.6,2.4,rq))*(.45+.55*fbm(e*1.3)+.40*noise(mat2(.8,.6,-.6,.8)*e*3.1)*noise(e*6.3));col=mix(col,(fo+vec3(0.,.008,.002))*(uSC*uL.z*.55*(.4+.6*li)+uAmb*.9)*vec3(.72,.92,.76),g*.92);}
 // fish and plants on the way down
 float dm=d*.45;vec2 qm=s+k*dm;vec4 mi=textureLod(uMid,clamp(qm/N,0.,1.),0.);if(mi.a>.01){vec3 mc=pow(mi.rgb/max(mi.a,.01),vec3(2.2));vec3 cm=mc*(uSC*uL.z*1.3*(.35+.65*textureLod(uCau,clamp((qm+uL.xy*-.1)/N,0.,1.),0.).rgb*4.)*.75*exp(-uKa*dm*1.3)+uAmb)*exp(-uKa*dm*1.1)+sc*(1.-exp(-uKa*dm*1.8));col=mix(col,cm,mi.a);}
 // the sky in the water: 2% straight down, all of it at a glancing look
@@ -280,7 +281,7 @@ for(int i=0;i<6;i++){if(uGlow[i].w<=0.)continue;vec2 e=s-uGlow[i].xy;float g=exp
 col*=mix(vec3(1.),vec3(.66,.76,.64),smoothstep(.05,.9,m.g)*(1.-smoothstep(3.,9.,m.g)));
 col+=uCloudy*vec3(.62,.68,.74)*(.028+.10*clamp(dot(w.yz+fi*2.,vec2(.6,.8))*5.+.25,0.,1.));
 // the thin bright line where the water climbs the bank
-float ed=smoothstep(.34,.12,m.g)*smoothstep(-.02,.08,m.g);col+=ed*(uAmb*.22+uSC*.10*vs)*(1.-.65*uCloudy)*smoothstep(.35,.75,noise(s*.55+uSeed*9.)+.25*(noise(s*2.3+uT*.4)-.5));
+float ed=smoothstep(.34,.12,m.g)*smoothstep(-.02,.08,m.g);col+=ed*(uAmb*.22+uSC*.10*vs)*(1.-.65*uCloudy)*.8*smoothstep(.56,.84,noise(s*1.7+uSeed*9.)+.5*(noise(s*5.3+uT*.4)-.5));
 tHit=t;}
 else{tHit=t;vec2 b=(s+4.)/128.;vec3 al=vec3(0.),n=vec3(0.,0.,1.);float ao=1.;if(all(greaterThan(b,vec2(0.)))&&all(lessThan(b,vec2(1.)))){al=pow(textureGrad(uBed,b,gX/128.,gY/128.).rgb,vec3(2.2));vec4 nr=textureGrad(uBedN,b,gX/128.,gY/128.);n=normalize(nr.xyz*2.-1.);ao=nr.a;}
 // from above the painted bed is sharp enough; the finer meadow is worked out only beyond it and when the eye comes down
@@ -391,10 +392,10 @@ vN=n;vM=vec4(.12,.16,1.,a1.z*.10);vU=l;vK=1.;put(vec3(a0.xy+e,z));}`;
 // a petal: a cupped blade that turns on its root, so a bud really opens
 const PETAL=VTX+`const int PW=${PW},PH=${PH};layout(location=0) in vec4 a0;layout(location=1) in vec4 a1;uniform vec4 uLil[6];uniform vec2 uLs[6];
 void main(){int i=int(a0.x+.5);vec4 L=uLil[i];float op=clamp(L.z,0.,1.25),wh=a0.y,az=a0.z,se=a0.w;ivec2 g=ivec2(gl_VertexID%(PW+1),gl_VertexID/(PW+1));float x=float(g.x)/float(PW)*2.-1.,u=1.-pow(1.-float(g.y)/float(PH),1.35);
-float nd=uLs[i].x,o1=smoothstep(0.,1.,min(op,1.)),len=mix(nd*.42,nd*1.02,min(op,1.1))*(1.-.15*wh)*(.94+.12*se),an=mix(.10+.05*wh,1.42-.33*wh,o1)+(se-.5)*.10,cv=mix(-.35,.30,o1);if(wh>2.5){len=nd*.30*(.35+.65*o1);an=mix(.05,.75,se)*(.3+.7*o1);cv=-.5;}
+float nd=uLs[i].x,o1=smoothstep(0.,1.,min(op,1.)),len=mix(nd*.42,nd*1.02,min(op,1.1))*(1.-.15*wh)*(.94+.12*se),an=mix(.10+.05*wh,1.42-.33*wh,o1)+(se-.5)*.10,cv=mix(-.35,.30,o1);if(wh>2.5){len=nd*mix(.24,.36,fract(se*7.))*(.35+.65*o1);an=mix(.0,1.05,sqrt(se))*(.3+.7*o1);cv=-.45;}
 vec2 d=vec2(cos(az),sin(az)),s2=vec2(-d.y,d.x);float th=an-cv*u*1.1,rr=0.,zz=0.;for(int k=0;k<6;k++){float uu=u*(float(k)+.5)/6.,t2=an-cv*uu*2.;rr+=sin(t2);zz+=cos(t2);}rr*=u*len/6.;zz*=u*len/6.;
-float w=len*(wh>2.5?.055:.27)*pow(max(sin(3.14159*pow(u*.966+.03,.78)),0.),.75)*(wh>2.5?.8:mix(.8,1.,o1)),cup=.32*x*x*w;vec3 T=vec3(d*sin(an-cv*u*2.),cos(an-cv*u*2.)),S=vec3(s2,0.),Nn=normalize(cross(S,T));if(Nn.z<0.)Nn=-Nn;
-vec4 wv=sf(L.xy);vec3 p=vec3(L.xy+d*(.12+rr),wv.x+.28+zz+.05*wh)+S*x*w+Nn*cup;p.z=max(p.z,wv.x+.22);vN=normalize(Nn-S*x*.55);
+float w=len*(wh>2.5?.075:.25)*pow(max(sin(3.14159*pow(u*.975+.022,.74)),0.),wh>2.5?.6:.88)*(wh>2.5?.8:mix(.8,1.,o1)),cup=.32*x*x*w;vec3 T=vec3(d*sin(an-cv*u*2.),cos(an-cv*u*2.)),S=vec3(s2,0.),Nn=normalize(cross(S,T));if(Nn.z<0.)Nn=-Nn;
+vec4 wv=sf(L.xy);vec3 p=vec3(L.xy+d*((wh>2.5?.01+.22*se:.12)+rr),wv.x+.28+zz+.05*wh)+S*x*w+Nn*cup;p.z=max(p.z,wv.x+.22);vN=normalize(Nn-S*x*.55);
 vec3 tip=mix(vec3(.86,.36,.50),vec3(.93,.84,.78),step(.55,fract(uLs[i].y*.37))),ba=vec3(.92,.86,.78);if(fract(uLs[i].y*.37)>.8){tip=vec3(.92,.72,.22);ba=vec3(.93,.84,.5);}vC=mix(ba,tip,smoothstep(.15,1.,u)*(1.-.22*wh));vC*=1.-.05*rib2(x)-.05*x*x;if(o1<.5)vC=mix(vC,vec3(.16,.22,.06),(1.-smoothstep(.02,.4,o1))*step(wh,.5)*.8);if(wh>2.5)vC=mix(vec3(.75,.36,.03),vec3(.95,.66,.10),u);
 vM=vec4(.8,.12,mix(.45,1.,u)*(1.-.1*wh),L.w*(wh>1.5?.55:.20)*(.25+.75*uFin));vU=vec2(x,u);vK=wh>2.5?0.:11.;put(p);}`.replace('void main(){int i=','float rib2(float x){return smoothstep(.25,.0,abs(fract(x*2.5)-.5));}\nvoid main(){int i=');
 // a stone: a sphere pushed in and out by noise
@@ -543,7 +544,7 @@ const wd=[];for(let k=0;k<26;k++){const x=10+R()*100,y=10+R()*100;if(shoreAt(x,y
 I.weed.set(wd);
 // lilies: the leaf the flower sits on and a few younger ones around it
 pads=[];lil.forEach(([x,y],k)=>{pads.push([x,y,need+.9,R()*6.28,0,.3+.4*R(),k]);const n=2+Math.floor(R()*3),a0=R()*6.28;for(let j=0;j<n;j++){const a=a0+j*6.28/n+R()*.7,r=1.6+1.7*R(),d=need+1.1+r*(.95+.3*R()),px=x+Math.cos(a)*d,py=y+Math.sin(a)*d;if(shoreAt(px,py)>r&&clear(px,py,r+.4)&&!pads.some(p=>p[6]<0&&Math.hypot(p[0]-px,p[1]-py)<p[2]+r))pads.push([px,py,r,R()*6.28,1+j,R(),-1-k])}});qs.forEach(([x,y])=>pads.push([x,y,4.1,R()*6.28,0,.5,-99]));
-const pt=[];lil.forEach((_,k)=>{for(const[w,c]of[[0,9],[1,8],[2,7],[3,22]])for(let j=0;j<c;j++)pt.push(k,w,(j+(w%2)*.5+R()*.12)/c*6.283,R(),0,0,0,0)});I.petal.set(pt);
+const pt=[];lil.forEach((_,k)=>{for(const[w,c]of[[0,9],[1,8],[2,7],[3,48]])for(let j=0;j<c;j++)pt.push(k,w,(j+(w%2)*.5+R()*.12)/c*6.283,R(),0,0,0,0)});I.petal.set(pt);
 const st=[];const put=(x,y,r,z,sq)=>st.push(x,y,r,z,R(),R(),sq||.8,0);for(const a of L.rocks||[])big(a,st,R);
 for(const a of L.walls||[]){const dx=a[2]-a[0],dy=a[3]-a[1],len=Math.hypot(dx,dy),w=a[4],n=Math.max(1,Math.round(len/(w*1.15)));for(let k=0;k<=n;k++){const t=k/n,x=a[0]+.5+dx*t,y=a[1]+.5+dy*t;put(x+(R()-.5)*.6,y+(R()-.5)*.6,w*(1.08+.24*R()),-.5+R()*1.0,.62+.3*R());if(k<n)for(const sg of[-1,1])put(x+dx/len*w*.45-dy/len*sg*w*.52,y+dy/len*w*.45+dx/len*sg*w*.52,w*(.42+.26*R()),-.1+R()*.5,.8)}}
 for(let k=0;k<(small?70:150);k++){const a=R()*6.283,q=R()*4-1.8,x=cx+Math.cos(a)*(rx+q),y=cy+Math.sin(a)*(ry+q),s=shoreAt(x,y);if(s<-3.4||s>1.4||fb(x*.06+31,y*.06+sd)<.47)continue;put(x,y,.35+1.25*R()*R(),-.1,.7)}
@@ -560,7 +561,7 @@ function mine(s){const st=[];if(s)big(s,st,rnd(5));I.mine.set(st,1);G.uStone=s?[
 
 // ---------------------------------------------------------------- one frame
 const nrm=a=>{const l=Math.hypot(...a);return a.map(v=>v/l)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
-function solid(){use(P.stone);I.stone.draw(gl.TRIANGLES,SW*SH*6);I.mine.draw(gl.TRIANGLES,SW*SH*6);use(P.pad);I.pad.draw(gl.TRIANGLES,40*7*6);use(P.petal);I.petal.draw(gl.TRIANGLES,4*7*6);use(P.ell);I.ell.draw(gl.TRIANGLES,14*9*6);FR.draw();use(P.blade);I.reed.draw(gl.TRIANGLE_STRIP,16)}
+function solid(){use(P.stone);I.stone.draw(gl.TRIANGLES,SW*SH*6);I.mine.draw(gl.TRIANGLES,SW*SH*6);use(P.pad);I.pad.draw(gl.TRIANGLES,40*7*6);use(P.petal);I.petal.draw(gl.TRIANGLES,PW*PH*6);use(P.ell);I.ell.draw(gl.TRIANGLES,14*9*6);FR.draw();use(P.blade);I.reed.draw(gl.TRIANGLE_STRIP,16)}
 function frame(s){if(!live||gl.isContextLost()||!ready())return;if(P.drop){if(!P.drop.u)built();if(P.drop.bad)P.drop=null}if(grow){const t0=performance.now();while(performance.now()-t0<3.5)if(grow.next().done){grow=null;break}}else if(G.uGrow<1)G.uGrow=Math.min(1,G.uGrow+(1.04-G.uGrow)*.10);tick++; // s: now, U, lil [{x,y,show,lit}], cam {cp,ct,up,f,cx,cy,half}, fin, drop, trains, skaters, fish, ell, flat, glow, tilt, wave
 part(...s.part);const W=canvas.width,Hh=canvas.height,c=s.cam,ni=mood.night?1:0,fi=s.fin*(1-ni);
 const fw=nrm([c.ct[0]-c.cp[0],c.ct[1]-c.cp[1],c.ct[2]-c.cp[2]]),rt=nrm(cross(c.up,fw)),up=cross(fw,rt),dist=Math.hypot(c.cp[0]-c.ct[0],c.cp[1]-c.ct[1],c.cp[2]-c.ct[2]);

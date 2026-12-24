@@ -69,7 +69,7 @@ kbd{font:inherit;font-size:12px;border:1px solid currentColor;opacity:.55;border
 <div id="top"><b id="lvname"></b><button id="lang"></button><button id="ponds"></button><button id="snd"></button></div>
 <div id="bar"><div id="tell"><div id="msg"></div><div id="sub"></div></div><button id="listen"></button><button id="hint"></button><button id="again"></button><button id="next" class="go"></button></div>
 <div id="menu"><div><div id="mtop"><b id="mname"></b><button id="mclose"></button></div><div id="mbody"></div></div></div>
-<script src="water.js?v=2413F"></script>
+<script src="water.js?v=2413J"></script>
 <script>
 //CORE>
 const N=120,STEPS=760,DAMP=0.9982,RB=10,DISP=0.07;
@@ -396,7 +396,7 @@ size=Math.round(css*od);ox=Math.round((w-css)/2*od);oy=Math.round((top+(h-top-bo
 // ---- how strong is this computer? The first visit starts with the light pond, which any machine can draw. A second later the game measures how long
 // a picture takes and, where there is strength to spare, builds a richer pond in the background and swaps it in between two throws. If a grade
 // ever freezes or loses the browser, the note left in `pleso-try` is still there on the next visit, and that grade is not tried again for two weeks.
-let WB=null,smooth=true,topTier=2,okT=0,benched=false,LASTP=null,lostN=0;const gfxMode=store.get('pleso-gfx-mode')||'auto';
+let later=0,WB=null,smooth=true,topTier=2,okT=0,benched=false,LASTP=null,lostN=0;const gfxMode=store.get('pleso-gfx-mode')||'auto';
 const TAB=(()=>{try{return sessionStorage.plesoTab=sessionStorage.plesoTab||String(Math.random()).slice(2)}catch(e){return'0'}})();
 (function(){let name='';const sw=+store.get('pleso-soft')||0;try{if(Date.now()-sw<864e5){name='software';throw 0} // found out within the last day: asking again would freeze the page for a second and a half
 const c=document.createElement('canvas'),x=c.getContext('webgl2',{failIfMajorPerformanceCaveat:true});if(!x){name='software';throw 0} // no graphics card: say so at once, do not spend a second and a half starting an imitation of one
@@ -427,8 +427,10 @@ if(!WB&&WA.tier>=0&&(WA.bad()||!WA.ready()&&wait>15000)&&!WA.gl.isContextLost())
 // the new pond is laid out behind the scenes, the bed in one frame and the meadow a little in each, and only then shown
 if(WB){if(WB.ready()&&!WB.bad()&&!dragS&&(state==='idle'||state==='done'||state==='card')){const key=lvI+'|'+STONE;if(WB.key!==key){WB.key=key;WB.level(LV,{need,mood:moodOf(lvI),seed:lvI+1,blk});return}if(!WB.ripe(3.5))return;const old=WA;WA=WB;WB=null;paintRocks();old.free();qual=1;okT=0;reQ=1}return}
 if(!WA.ready()||document.hidden||WA.gl&&WA.gl.isContextLost())return;if(stage.classList.contains('wait'))stage.classList.remove('wait');okT+=dt;
-if(okT>4&&okT-dt<=4){store.set('pleso-try','');if(WA.tier>=0)store.set('pleso-gfx',WA.tier)}
-if(!benched&&okT>1&&LASTP&&state==='idle'&&gfxMode==='auto'){benched=true;if(WA.tier>=topTier||WA.tier<0)return;const ms=WA.bench(LASTP,3),k=GCOST[WA.tier];let t=WA.tier;while(t<topTier&&ms*GCOST[t+1]/k<13)t++;window.__gfx=[WA.tier,+ms.toFixed(1),t];if(t>WA.tier)grade(t)}}
+if(okT>4&&okT-dt<=4){store.set('pleso-try','');if(WA.tier>=0)store.set('pleso-gfx',Math.max(WA.tier,later))}
+if(!benched&&okT>1&&LASTP&&state==='idle'&&gfxMode==='auto'){benched=true;if(WA.tier>=topTier||WA.tier<0)return;const ms=WA.bench(LASTP,3),k=GCOST[WA.tier];let t=WA.tier;while(t<topTier&&ms*GCOST[t+1]/k<13)t++;window.__gfx=[WA.tier,+ms.toFixed(1),t];
+// some browsers (Firefox) cannot build a grade in the background: there it would stop the game for a second or more, so the better one waits for the next visit
+if(t>WA.tier){if(WA.gl.getExtension('KHR_parallel_shader_compile'))grade(t);else later=Math.min(t,1)}}}
 const GCOST=[1,2,4]; // how much dearer one picture of each grade is; measured 1 : 1.3 : 1.4 on a strong machine, doubled and more for weak ones
 const unlook=()=>{store.set('pleso-try','');store.set('pleso-live','')};addEventListener('pagehide',unlook);document.addEventListener('visibilitychange',()=>{if(document.hidden)unlook()});
 addEventListener('resize',resize);resize();
