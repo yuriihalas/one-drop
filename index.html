@@ -1,10 +1,17 @@
 <!doctype html>
 <html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pleso</title>
+<meta name="description" content="Одна крапля, тихий ставок. Киньте її так, щоб хвиля розкрила всі латаття. 70 ставків.">
+<meta property="og:type" content="website"><meta property="og:title" content="Pleso: одна крапля">
+<meta property="og:description" content="Одна крапля, тихий ставок. Киньте її так, щоб хвиля розкрила всі латаття. Відкривається прямо в браузері.">
+<meta property="og:url" content="https://yuriihalas.github.io/one-drop/"><meta property="og:image" content="https://yuriihalas.github.io/one-drop/preview.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#1d2b1c;color:#f2f5ee;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
 #stage{position:fixed;inset:0;overflow:hidden;touch-action:none;cursor:crosshair}
 #stage canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+#stage{background:radial-gradient(circle at 50% 46%,#2c5145 0 20%,#3c6038 48%,#33521f 80%)}#gl{transition:opacity .5s}#stage.wait #gl{opacity:0}
+#gfx{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:14px 0 8px;font-size:14px}#gfx button[aria-pressed=true]{background:#dfe8c8;color:#16201a}
 #ov{transition:opacity .3s}
 #top,#bar{position:fixed;left:0;right:0;z-index:2;display:flex;align-items:center;gap:8px;padding:10px 14px;pointer-events:none;box-sizing:border-box}
 #top{top:0}#bar{bottom:0;gap:10px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));justify-content:center}
@@ -23,6 +30,8 @@ button.go:hover{background:#fff}
 kbd{font:inherit;font-size:12px;border:1px solid currentColor;opacity:.55;border-radius:5px;padding:0 5px;margin-left:6px}
 .lv{width:42px;height:42px;padding:0;text-align:center;font-size:14px;position:relative}
 .lv.first::after{content:'★';position:absolute;right:3px;top:0;font-size:9px;color:#ffd36b}
+.lv.blind::after{content:'★★'}
+#stars{margin:20px 0 8px;font-size:13px;color:#c3cdbf}
 #menu{position:fixed;inset:0;z-index:5;display:none;background:rgba(14,22,16,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);overflow:auto;padding:18px}
 #menu.on{display:block}
 #menu>div{max-width:620px;margin:0 auto}
@@ -43,6 +52,7 @@ kbd{font:inherit;font-size:12px;border:1px solid currentColor;opacity:.55;border
 #fin span{font-size:clamp(14px,2.4vw,19px);color:#ffe2b0}
 #card{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,18,12,.22)}
 #card.on{display:flex}
+#stage:has(#card.on)~#bar{visibility:hidden}
 #card>div{max-width:400px;margin:16px;background:rgba(16,26,20,.72);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-radius:20px;padding:24px 26px;text-align:center}
 #card small{color:#c3cdbf;font-size:13px}
 #card h2{margin:6px 0 10px;font-size:26px;font-weight:600}
@@ -56,7 +66,7 @@ kbd{font:inherit;font-size:12px;border:1px solid currentColor;opacity:.55;border
 <div id="top"><b id="lvname"></b><button id="lang"></button><button id="ponds"></button><button id="snd"></button></div>
 <div id="bar"><div id="tell"><div id="msg"></div><div id="sub"></div></div><button id="listen"></button><button id="hint"></button><button id="again"></button><button id="next" class="go"></button></div>
 <div id="menu"><div><div id="mtop"><b id="mname"></b><button id="mclose"></button></div><div id="mbody"></div></div></div>
-<script src="water.js"></script>
+<script src="water.js?v=2412G"></script>
 <script>
 //CORE>
 const N=120,STEPS=760,DAMP=0.9982,RB=10,DISP=0.07;
@@ -118,7 +128,7 @@ for(let y=o;y<N-1;y+=s)for(let x=o;x<N-1;x+=s){let v=0;const i=y*N+x;for(let k=M
 //<CORE
 const LEVELS=[
 {name:'Перша крапля',nocard:1,lesson:'Торкніться води: упаде крапля, і хвиля розкриє латаття. Що ближче крапля, то вища хвиля.',pond:[60,60,54,52],reeds:1,base:30,lilies:[[60,46]],T:0.0708,hint:[51,60,13],best:[47,56]},
-{name:'Відстань',lesson:'Що далі біжить хвиля, то нижчою вона стає. Хвиля однакова в обидва боки: звідки до вас дійшли б брижі від латаття, звідти й ваша крапля дістане до нього. Подивіться на луну і знайдіть, де зони перетнуться.',pond:[60,60,54,50],reeds:1,base:30,lilies:[[30,60],[90,60]],T:0.063,hint:[63,63,13],best:[59,59]},
+{name:'Відстань',lesson:'Що далі біжить хвиля, то нижчою вона стає. Кольорова вода навколо латаття — його луна: звідти крапля його розкриє. Киньте туди, де луни перетнулися.',pond:[60,60,54,50],reeds:1,base:30,lilies:[[30,60],[90,60]],T:0.063,hint:[63,63,13],best:[59,59]},
 {name:'Камінь',lesson:'Камінь затуляє хвилю: за ним лишається тиха тінь. Киньте краплю так, щоб жодне латаття не сховалося за каменем.',pond:[60,60,54,50],reeds:1,base:30,rocks:[[70,60,8]],lilies:[[30,60],[92,60]],T:0.0533,hint:[64,67,13],best:[68,71]},
 {name:'Ряска',lesson:'Ряска на поверхні гасить хвилю. Знайдіть місце, звідки хвиля обійде зелену пляму.',pond:[60,60,55,50],reeds:1,base:30,weeds:[[60,60,14]],lilies:[[28,60],[92,60]],T:0.0428,hint:[63,39,13],best:[59,35]},
 {name:'Мілина',lesson:'Світле дно — це мілина. Над нею хвиля сповільнюється і росте вгору, як цунамі біля берега. Лататтю на мілині вистачить і далекої хвилі.',pond:[60,60,55,50],reeds:1,base:30,bars:[[90,60,.9,260]],lilies:[[28,60],[90,60]],T:0.0706,hint:[45,54,13],best:[41,50]},
@@ -191,7 +201,7 @@ const LEVELS=[
 const EN_TUNE={'«Щедрик»':'“Carol of the Bells”','мотив Бетховена':'Beethoven’s motif','«Оду до радості»':'the “Ode to Joy”','ритм дзвіночків':'the rhythm of the bells','«Брате Якове»':'“Frère Jacques”','«Мерехти, зіронько»':'“Twinkle, Twinkle”','«З днем народження»':'“Happy Birthday”'};
 const EN=[
 ['First drop','Tap the water: a drop falls, and its wave opens the lily. The closer the drop, the higher the wave.'],
-['Distance','The farther a wave runs, the lower it gets. Waves work both ways: from where a lily’s own ripple would reach you, your drop reaches the lily. Watch the echoes and find where they overlap.'],
+['Distance','The farther a wave runs, the lower it gets. The coloured water around a lily is its echo: a drop there opens it. Place yours where the echoes overlap.'],
 ['The stone','A stone blocks the wave and leaves calm water behind it. Place the drop so that no lily hides behind the stone.'],
 ['Duckweed','Duckweed on the surface damps the wave. Find a spot whose wave goes around the green patch.'],
 ['The shoal','The bright bottom is a shoal. Above it the wave slows down and grows, like a tsunami near the shore. A lily on a shoal is happy with a wave from far away.'],
@@ -262,7 +272,7 @@ const EN=[
 ['The shower','Four lilies, a frog, rocks, a shoal, weeds and two drops.'],
 ];
 const $=id=>document.getElementById(id);
-const stage=$('stage'),glc=$('gl'),ov=$('ov'),g=ov.getContext('2d'),finEl=$('fin'),card=$('card');
+let glc=$('gl');const stage=$('stage'),ov=$('ov'),g=ov.getContext('2d'),finEl=$('fin'),card=$('card');
 const say=t=>$('msg').textContent=t;
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 let lang=store.get('pleso-lang')||((navigator.language||'').startsWith('uk')?'uk':'en');
@@ -289,27 +299,39 @@ function dragon(dt,now){if(!fly1)fly1={x:60,y:30,tx:60,ty:30,h:0,a:0,rest:0,z:5}
 if(d.h<=0){const onLeaf=BUOYS.length&&Math.random()<.35,b=onLeaf?BUOYS[Math.floor(Math.random()*BUOYS.length)]:null;d.tx=b?b[0]+3.4:10+Math.random()*100;d.ty=b?b[1]-2:10+Math.random()*100;d.rest=b?1:0;d.h=(b?3:1)+Math.random()*2.5}
 const dx=d.tx-d.x,dy=d.ty-d.y,dist=Math.hypot(dx,dy);if(dist>.3){const v=Math.min(dist,dt*45);d.x+=dx/dist*v;d.y+=dy/dist*v;const w=Math.atan2(dy,dx)-d.a;d.a+=Math.atan2(Math.sin(w),Math.cos(w))*Math.min(1,dt*9)}
 const sit=d.rest&&dist<.3;d.z+=((sit?.55:4.5+Math.sin(now/600))-d.z)*Math.min(1,dt*5);const C=Math.cos(d.a),S=Math.sin(d.a),x=d.x+.5,y=d.y+.5,z=d.z,on=(f,l,u,r,q,h,yw,p,c,k)=>EL.push(x+C*f-S*l,y+S*f+C*l,z+u,r,q,h,d.a+yw,p,...c,k);
-const B=[.03,.16,.22],fl=sit?.05:Math.sin(now/9)*.5;on(-1.3,0,.02,1.35,.10,.10,0,0,B,8);on(.15,0,.06,.42,.21,.22,0,0,[.05,.2,.16],8);on(.62,0,.08,.17,.26,.18,0,0,[.10,.05,.03],8);
-for(const s of[-1,1]){on(.28,s*1.15,.16+Math.abs(fl)*.3,.22,1.15,.015,s*-.16,0,[.55,.62,.62],9);on(-.12,s*1.05,.16-Math.abs(fl)*.2,.27,1.05,.015,s*.12,0,[.5,.58,.6],9)}}
+const fl=sit?0:Math.sin(now/9),K1=[.012,.014,.016],B1=[.05,.22,.42],w=(f,l,h,le,wi,li)=>WNG.push(x+C*f-S*l,y+S*f+C*l,z+u0,d.a+h,le,wi,li,0),u0=.16;
+// a slim blue body in black-banded links, a thick chest, a head that is mostly eyes
+for(let i=0;i<8;i++){on(-.52-i*.30,0,.02-i*.012,.17,i>6?.085:.062,.062,0,0,i===1||i===4?K1:B1,8);on(-.66-i*.30,0,.02-i*.012,.045,.064,.064,0,0,K1,8)}on(0,0,.06,.44,.19,.21,0,0,[.035,.13,.20],8);on(.02,0,.20,.34,.05,.09,0,0,K1,8);on(.50,0,.08,.12,.13,.12,0,0,K1,8);
+for(const s of[-1,1]){on(.56,s*.13,.10,.12,.12,.13,0,0,[.03,.10,.16],8);w(.18,s*.08,s*(1.42+(sit?.06:0)),2.5,.27,.25+fl*.75);w(-.10,s*.08,s*(1.74+(sit?.10:0)),2.35,.33,.18-fl*.75);if(sit)for(const q of[0,1,2])on(.25-q*.2,s*.26,-.16,.22,.018,.018,s*(1.0+q*.5),-.5,K1,8)}}
+// a butterfly over the bank: an uneven, dancing flight from flower to flower, wings shut upright while it sits
+let bfly=null;
+function flutter(dt,now){if(!bfly||bfly.l!==lvI){const a=Math.random()*6.28;bfly={l:lvI,g:a,x:60+Math.cos(a)*66,y:60+Math.sin(a)*66,z:3,a:0,sit:0,h:0,tx:0,ty:0,c:[[.62,.56,.10],[.60,.60,.52],[.12,.20,.55],[.55,.20,.03]][lvI%4]};bfly.tx=bfly.x;bfly.ty=bfly.y}
+const b=bfly;b.h-=dt;const dx=b.tx-b.x,dy=b.ty-b.y,d=Math.hypot(dx,dy);if(d<1.5&&!b.sit){b.sit=1;b.h=2+Math.random()*4}
+if(b.sit&&b.h<0){b.sit=0;b.g+=(Math.random()-.4)*1.1;const q=60+Math.random()*9;b.tx=60+Math.cos(b.g)*q;b.ty=60+Math.sin(b.g)*q}
+const fly=b.sit?0:1,w=Math.atan2(dy,dx)+Math.sin(now/310)*.9+Math.sin(now/170)*.4-b.a;if(fly){b.a+=Math.atan2(Math.sin(w),Math.cos(w))*Math.min(1,dt*6);const v=7+3*Math.sin(now/240);b.x+=Math.cos(b.a)*v*dt;b.y+=Math.sin(b.a)*v*dt}
+b.z+=((fly?4.5+1.3*Math.sin(now/190):1.9)-b.z)*Math.min(1,dt*3);const f=fly?.25+.95*Math.sin(now/27):1.12+.12*Math.sin(now/900),C=Math.cos(b.a),S=Math.sin(b.a),on=(u,l,h,r,q,t,yw,p,c)=>EL.push(b.x+C*u-S*l,b.y+S*u+C*l,b.z+h,r,q,t,b.a+yw,p,...c,8);
+on(0,0,0,.42,.07,.07,0,0,[.03,.025,.02]);const cf=Math.cos(f),sf=Math.sin(f),c2=b.c.map(v=>v*.82);for(const s of[-1,1]){on(.20,s*.62*cf,.62*sf,.62,.40,.02,s*1.36,f,b.c);on(-.28,s*.48*cf,.48*sf,.48,.38,.02,s*1.86,f,c2);on(.34,s*1.12*cf,1.12*sf,.13,.16,.03,s*1.36,f,[.05,.04,.03])}}
 // pond skaters stand on the skin of the water, row in short strokes and rest in between; every stroke leaves small rings
 let skaters=[],trains=[],rainT=0,EL=[],pollen=[];
 const hz=(x,y)=>{const i=(y|0)*N+(x|0);return(U[i]||0)*waveH()};
 function skate(dt){for(const q of skaters){q.w-=dt;const wet=(x,y)=>x>6&&y>6&&x<N-6&&y<N-6&&!blk[(y|0)*N+(x|0)]&&WA.shore(x,y)>3&&!BUOYS.concat(QS).some(b=>Math.hypot(b[0]-x,b[1]-y)<9)&&!(STONE&&Math.hypot(STONE[0]-x,STONE[1]-y)<STONE[2]+3);
 if(q.w<=0){q.w=.5+Math.random()*2.6;for(let k=0;k<14;k++){const a=q.a+(Math.random()-.5)*(1+k*.4);if(wet(q.x+Math.cos(a)*7,q.y+Math.sin(a)*7)){q.ta=a;q.v=26+Math.random()*14;trains.push({x:q.x,y:q.y,t:0,a:.018});break}}}
 const w=q.ta-q.a;q.a+=Math.atan2(Math.sin(w),Math.cos(w))*Math.min(1,dt*10);const nx=q.x+Math.cos(q.a)*q.v*dt,ny=q.y+Math.sin(q.a)*q.v*dt;if(wet(nx,ny)){q.x=nx;q.y=ny}q.v*=Math.exp(-dt*5);
-const C=Math.cos(q.a),S=Math.sin(q.a),z=hz(q.x,q.y)+.26,m=.62,on=(f,l,u,r,h,yw,p,c)=>EL.push(q.x+(C*f-S*l)*m,q.y+(S*f+C*l)*m,z+u*m,r*m,h*m,h*m,q.a+yw,p,...c,8);on(0,0,0,.95,.17,0,0,[.05,.04,.03]);on(.85,0,.02,.2,.13,0,0,[.06,.05,.04]);
-for(const s of[-1,1]){const row=q.v>8?.5:0;on(.75,s*.5,-.12,.62,.035,s*.75,-.3,[.05,.04,.03]);on(-.1-row*.4,s*.95,.0,1.05,.035,s*(1.45+row),-.18,[.05,.04,.03]);on(-.75,s*.62,-.1,.95,.035,s*2.3,-.25,[.05,.04,.03])}}}
+const C=Math.cos(q.a),S=Math.sin(q.a),z=hz(q.x,q.y)+.30,m=.66,K=[.022,.018,.014],on=(f,l,u,r,h,yw,p,c)=>EL.push(q.x+(C*f-S*l)*m,q.y+(S*f+C*l)*m,z+u*m,r*m,h*m,h*m*.8,q.a+yw,p,...c,8);
+// a leg is two straight pieces with a knee held above the water and a foot resting on it
+const leg=(a,b,r)=>{const d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],l=Math.hypot(...d);on((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,l/2,r,Math.atan2(d[1],d[0]),Math.asin(d[2]/l),K)};
+on(-.15,0,0,.92,.13,0,0,[.040,.030,.020]);on(.35,0,.04,.42,.17,0,0,[.030,.022,.016]);on(.86,0,.02,.16,.13,0,0,K);
+const row=q.v>8?Math.min(1,(q.v-8)/14):0;for(const s of[-1,1]){leg([.62,s*.1,0],[1.05,s*.34,.05],.05);leg([1.05,s*.34,.05],[1.42,s*.22,-.30],.04);
+leg([.10,s*.12,0],[.45-row*.9,s*1.15,.22],.05);leg([.45-row*.9,s*1.15,.22],[.25-row*1.7,s*2.05,-.34],.036);leg([-.15,s*.12,0],[-.95,s*.75,.18],.05);leg([-.95,s*.75,.18],[-1.95,s*1.15,-.34],.036)}}}
 // a frog on its leaf: folded hind legs, bulging eyes, sides that move as it breathes; asleep the eyes are shut
-function frog3(x,y,awake,now,k){const a=-.5+k*1.7,C=Math.cos(a),S=Math.sin(a),z=hz(x,y)+.22,m=1.42,br=1+.05*Math.sin(now/(awake?170:750)+k*2),up=awake?.22:0,on=(f,l,u,r,q,h,yw,p,c)=>EL.push(x+(C*f-S*l)*m,y+(S*f+C*l)*m,z+u*m,r*m,q*m,h*m,a+yw,p,...c,8);
-const G=[.30,.36,.045],D=[.13,.17,.03],Y=[.62,.58,.24];on(-.25,0,.62+up*.5,1.45,.98*br,.62*br,0,.16+up,G);on(-.25,0,.42,1.3,1.08*br,.42,0,.1,Y);on(1.0,0,.82+up,.78,.80,.44,0,.05,G);on(-.1,0,1.10+up*.6,.95,.10,.12,0,.14+up,[.62,.62,.20]);
-for(const s of[-1,1]){on(-.95,s*.92,.42,.98,.40,.38,s*-.55,0,G);on(-.75,s*1.32,.26,.92,.22,.2,s*.35,0,D);on(-.05,s*1.62,.12,.62,.24,.08,s*.75,0,D);on(.72,s*.82,.4,.2,.2,.46,0,0,G);on(1.02,s*1.05,.1,.34,.2,.07,s*.5,0,D);on(-.7,s*.5,.98+up*.4,.24,.17,.12,0,.1,D);on(.05,s*.42,1.12+up*.6,.2,.15,.1,0,.1,D);
-on(1.12,s*.50,1.16+up,.27,.24,.26,0,0,awake?[.62,.42,.05]:G);if(awake)on(1.24,s*.62,1.24+up,.10,.13,.16,s*.6,0,[.004,.004,.004])}}
+let FRG=[],WNG=[];
+function frog3(x,y,awake,now,k){const t=now/(awake?170:750)+k*2;FRG.push(x,y,hz(x,y)+.16,-.5+k*1.7,1.36,.035*Math.sin(t),awake?1:0,awake?1:0)}
 function seed(){seedFish();skaters=[];for(let g3=0;skaters.length<3+lvI%3&&g3<300;g3++){const x=12+Math.random()*96,y=12+Math.random()*96;if(!blk[(y|0)*N+(x|0)]&&WA&&WA.shore(x,y)>6&&!BUOYS.some(b=>Math.hypot(b[0]-x,b[1]-y)<12)){const a=Math.random()*6.28;skaters.push({x,y,a,ta:a,v:0,w:Math.random()*2})}}trains=[];specks=[];let g2=0;while(specks.length<64&&g2++<4000){const x=2+Math.random()*(N-4),y=2+Math.random()*(N-4);if(!blk[(y|0)*N+(x|0)])specks.push({x,y,hx:x,hy:y,k:specks.length<6?4:6,r:Math.random()*6.28,s:specks.length<6?.48+Math.random()*.35:.06+Math.random()*.08,q:Math.random()})}}
 let hover=null,isDown=false,tt=null,ttKey='',lastRes=null,stars=0,lastJ=null;
 const PITCH={466.16:'#ff8fc0',440:'#ffd95a',392:'#6fc3ff',311.13:'#c79bff',261.63:'#ff7b6b',293.66:'#5fe0d0',329.63:'#8fe08a',349.23:'#ffab5e'};
 function note(f,t0){tone(f,t0||0,1.2,0.13);tone(f*2,t0||0,0.6,0.03)}
 function listen(){const t=LEVELS[lvI].tune;if(!t)return;t.f.forEach((f,i)=>note(f,t.on[i]*t.unit/SPEED))}
-let firstSet=new Set((store.get('pleso-first')||'').split(',').filter(Boolean).map(Number));
+let firstSet=new Set((store.get('pleso-first')||'').split(',').filter(Boolean).map(Number)),blindSet=new Set((store.get('pleso-blind')||'').split(',').filter(Boolean).map(Number)); // blind: on the first try and without a single echo
 let doneSet=new Set((store.get('pleso-done2')||'').split(',').filter(Boolean).map(Number));
 let muted=store.get('pleso-mute')==='1',AC=null;
 function au(){if(muted)return null;if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C();wire(AC)}if(AC.state==='suspended'&&!document.hidden)AC.resume();return AC}
@@ -353,41 +375,69 @@ function chime(k){const f=NOTES[k%4],p=BUOYS[litOrder[k]]?panOf(BUOYS[litOrder[k
 function dusk(){[130.81,196,261.63,329.63,392].forEach((f,i)=>{voice([[0,f*.998]],[[2.4,.022/(1+i*.35)],[5,.014/(1+i*.35)],[9,1e-4]],{at:i*.22,pan:-.5,air:.9});voice([[0,f*1.003]],[[2.8,.018/(1+i*.35)],[5.5,.012/(1+i*.35)],[9.5,1e-4]],{at:i*.22,pan:.5,air:.9})})}
 function sndLabel(){const b=$('snd'),t=muted?tr('Звук вимкнено','Sound off'):tr('Звук увімкнено','Sound on');b.title=t;b.setAttribute('aria-label',t);b.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/>'+(muted?'<path d="M16 9.5l5 5M21 9.5l-5 5"/>':'<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>')+'</svg>'}
 // the pond is a square inside the window; the meadow around it fills the rest. ox, oy: its corner on the overlay, in pixels
-let ox=0,oy=0,qual=1,WA=null;
+let ox=0,oy=0,qual=1,reQ=0,WA=null; // reQ: the sharpness changes before the next picture is drawn; after it the screen would blink black
 // from above the wave is drawn a little taller than life, so that it can be read; close to the water it is its own size
 const waveH=()=>9-4*ease(camK);
-function resize(){const w=innerWidth,h=innerHeight,narrow=w<600,top=narrow?64:58,bot=narrow?158:96,css=Math.max(240,Math.min(w-(narrow?4:24),h-top-bot)),cap=(WA&&WA.small?1.5e6:3.0e6),dpr=Math.min(devicePixelRatio||1,2,Math.sqrt(cap/(w*h)))*qual,od=Math.min(devicePixelRatio||1,2);
+function resize(){const w=innerWidth,h=innerHeight,narrow=w<600,top=narrow?64:58,bot=narrow?158:96,css=Math.max(240,Math.min(w-(narrow?4:24),h-top-bot)),cap=[8e5,1.5e6,3e6][WA&&WA.tier>0?WA.tier:0],dpr=Math.min(devicePixelRatio||1,2,Math.sqrt(cap/(w*h)))*qual,od=Math.min(devicePixelRatio||1,2);
 size=Math.round(css*od);ox=Math.round((w-css)/2*od);oy=Math.round((top+(h-top-bot-css)/2)*od);ov.width=Math.round(w*od);ov.height=Math.round(h*od);glc.width=Math.round(w*dpr);glc.height=Math.round(h*dpr)}
-function water(){try{WA=Water(glc)}catch(e){WA=null;console.error(e)}}
+// ---- how strong is this computer? The first visit starts with the light pond, which any machine can draw. A second later the game measures how long
+// a picture takes and, where there is strength to spare, builds a richer pond in the background and swaps it in between two throws. If a grade
+// ever freezes or loses the browser, the note left in `pleso-try` is still there on the next visit, and that grade is not tried again for two weeks.
+let WB=null,smooth=true,topTier=2,okT=0,benched=false,LASTP=null,lostN=0;const gfxMode=store.get('pleso-gfx-mode')||'auto';
+(function(){let name='';try{const x=document.createElement('canvas').getContext('webgl2');if(!x)throw 0;const e=x.getExtension('WEBGL_debug_renderer_info');name=String(x.getParameter(e?e.UNMASKED_RENDERER_WEBGL:x.RENDERER));const l=x.getExtension('WEBGL_lose_context');if(l)l.loseContext()}catch(e){}
+const soft=/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);smooth=!soft&&!/intel|mali|powervr|adreno.{0,8} [2-5]\d\d/i.test(name);if(soft)topTier=-1;else if(Math.min(screen.width,screen.height)<700||matchMedia('(pointer:coarse)').matches)topTier=1;
+const was=store.get('pleso-try');if(was){store.set('pleso-max',(+was-1)+'|'+Date.now());store.set('pleso-gfx',Math.max(0,+was-1));store.set('pleso-try','')}
+const m=(store.get('pleso-max')||'').split('|');if(m[1]&&Date.now()-m[1]<12096e5)topTier=Math.min(topTier,+m[0])})();
+let born=0; // when the pond being built was ordered
+function build(t){okT=0;born=performance.now();if(t>=0)store.set('pleso-try',t);const sheet=()=>{const c=document.createElement('canvas');c.id='gl';glc.replaceWith(c);glc=c;watch(c)};try{if(t>=0){if(WA&&WA.tier<0)sheet();return Water(glc,t,smooth)}}catch(e){console.error(e);return null}sheet();return FlatWater(glc)}
+function water(t){if(t==null)t=gfxMode==='auto'?Math.min(topTier,Math.max(0,+store.get('pleso-gfx')||0)):Math.min(topTier,+gfxMode);WA=build(t);if(!WA)WA=build(-1);stage.classList.add('wait')}
 water();
-// a phone or a busy computer may take the graphics away (a call, another app, a long sleep): wait, and paint the pond again when they return
-glc.addEventListener('webglcontextlost',e=>e.preventDefault());
-glc.addEventListener('webglcontextrestored',()=>{water();if(!WA)return;WA.level(LV,{need,mood:moodOf(lvI),seed:lvI+1,blk});paintRocks()});
+const fill=()=>{WA.level(LV,{need,mood:moodOf(lvI),seed:lvI+1,blk});paintRocks()};
+// go over to another grade: the old pond keeps moving until the new one is ready
+function grade(t){if(WB||t===WA.tier)return;benched=true;if(t<0||WA.tier<0){WA.free();WA=build(t);fill();reQ=1;return}WB=build(t);if(!WB)store.set('pleso-try','')}
+// while the real pond is still being built (or its graphics were taken away) a simple flat one stands in, and the game goes on
+let sub=null;
+function standIn(now){if(WA.tier<0||WA.ready()&&!WA.gl.isContextLost()){if(sub&&!sub.end)sub.end=now+700;if(sub&&now>sub.end){sub.c.remove();sub=null}return sub}
+if(now-born<350&&!sub)return null;if(!sub){const c=document.createElement('canvas');c.id='tmp';glc.before(c);sub={c,w:FlatWater(c),key:''}}sub.end=0;stage.classList.add('wait');
+const key=lvI+'|'+STONE;if(sub.key!==key){sub.key=key;sub.w.level(LV,{need,mood:moodOf(lvI),seed:lvI+1,blk});sub.w.mine(STONE)}const W=Math.min(ov.width,1280),H=Math.round(ov.height*W/ov.width);if(sub.c.width!==W||sub.c.height!==H){sub.c.width=W;sub.c.height=H}return sub}
+function tend(dt){const wait=document.hidden?0:performance.now()-born;if(document.hidden)born=performance.now();
+// a graphics driver that cannot build a grade, or takes forever, does not get to stop the game
+if(WB&&(WB.bad()||!WB.ready()&&wait>40000)){topTier=WB.tier-1;WB.free();WB=null;store.set('pleso-try','');return}
+if(!WB&&WA.tier>=0&&(WA.bad()||!WA.ready()&&wait>15000)&&!WA.gl.isContextLost()){topTier=WA.tier-1;grade(topTier);return}
+if(WB){if(WB.ready()&&(state==='idle'||state==='done'||state==='card')){const old=WA;WA=WB;WB=null;fill();old.free();qual=1;okT=0;reQ=1}return}
+if(!WA.ready()||document.hidden||WA.gl&&WA.gl.isContextLost())return;if(stage.classList.contains('wait'))stage.classList.remove('wait');okT+=dt;
+if(okT>4&&okT-dt<=4){store.set('pleso-try','');if(WA.tier>=0)store.set('pleso-gfx',WA.tier)}
+if(!benched&&okT>1&&LASTP&&state==='idle'&&gfxMode==='auto'){benched=true;if(WA.tier>=topTier||WA.tier<0)return;const ms=WA.bench(LASTP,3),k=GCOST[WA.tier];let t=WA.tier;while(t<topTier&&ms*GCOST[t+1]/k<13)t++;window.__gfx=[WA.tier,+ms.toFixed(1),t];if(t>WA.tier)grade(t)}}
+const GCOST=[1,2,4]; // how much dearer one picture of each grade is; measured 1 : 1.3 : 1.4 on a strong machine, doubled and more for weak ones
+const unlook=()=>store.set('pleso-try','');addEventListener('pagehide',unlook);document.addEventListener('visibilitychange',()=>{if(document.hidden)unlook()});
 addEventListener('resize',resize);resize();
-if(!WA)say(tr('Цей браузер не підтримує WebGL2, тому воду показати не можна.','This browser has no WebGL2, so the water cannot be shown.'));
+const refill=()=>{water(lostN>1?-1:Math.max(0,Math.min(topTier,WA.tier-1)));fill();reQ=1};
+function watch(cv){cv.addEventListener('webglcontextlost',e=>{if(cv!==glc)return;e.preventDefault();lostN++;benched=true;if(WB){WB=null}if(WA.tier>0)store.set('pleso-gfx',WA.tier-1);const c=glc;setTimeout(()=>{if(glc===c&&WA.tier>=0&&lostN){const x=c.getContext('webgl2');if(x&&x.isContextLost()&&!document.hidden){WA.free();WA=build(-1);fill();reQ=1}}},9000)});
+cv.addEventListener('webglcontextrestored',()=>{if(cv===glc)refill()})}
+watch(glc);
 function menu(on){if(on){const b=$('mbody');b.textContent='';CH.forEach(c=>{const h=document.createElement('h3'),sp=document.createElement('span'),d=document.createElement('div');h.textContent=tr(c[1],c[2]);let n=0;d.className='g';
-for(let k=0;k<10;k++){const i=c[0]*10+k,q=document.createElement('button');q.className='lv'+(i===lvI?' cur':'')+(doneSet.has(i)?' done':'')+(firstSet.has(i)?' first':'');if(doneSet.has(i))n++;q.textContent=posOf(i)+1;q.title=nameOf(i);q.setAttribute('aria-label',(posOf(i)+1)+'. '+nameOf(i));q.onclick=()=>{menu(0);setLevel(i)};d.appendChild(q)}
-sp.textContent=n+' / 10';h.appendChild(sp);b.append(h,d)});$('mname').textContent=tr('Ставки','Ponds')}$('menu').classList.toggle('on',!!on)}
+for(let k=0;k<10;k++){const i=c[0]*10+k,q=document.createElement('button');q.className='lv'+(i===lvI?' cur':'')+(doneSet.has(i)?' done':'')+(firstSet.has(i)?' first':'')+(blindSet.has(i)?' blind':'');if(doneSet.has(i))n++;q.textContent=posOf(i)+1;q.title=nameOf(i);q.setAttribute('aria-label',(posOf(i)+1)+'. '+nameOf(i));q.onclick=()=>{menu(0);setLevel(i)};d.appendChild(q)}
+sp.textContent=n+' / 10';h.appendChild(sp);b.append(h,d)});const st=document.createElement('p');st.id='stars';st.textContent=tr('★ з першої спроби без підказок   ★★ ще й без жодної луни','★ on the first try, no hints   ★★ and without a single echo');b.append(st);const gx=document.createElement('div');gx.id='gfx';gx.append(tr('Графіка:','Graphics:'));for(const[m,t]of[['auto',tr('Авто','Auto')],['0',tr('Легка','Light')],['2',tr('Найкраща','Best')]]){const q=document.createElement('button');q.textContent=t;q.setAttribute('aria-pressed',String(gfxMode===m));q.onclick=()=>{store.set('pleso-gfx-mode',m);if(m!=='0')store.set('pleso-max','');location.reload()};gx.append(q)}b.append(gx);$('mname').textContent=tr('Ставки','Ponds')}$('menu').classList.toggle('on',!!on)}
 function btn(id,text,key){const b=$(id);b.textContent=text;if(key){const k=document.createElement('kbd');k.textContent=key;b.appendChild(k)}}
 function paintText(){document.documentElement.lang=lang;document.title=tr('Pleso: одна крапля','Pleso: one drop');btn('lang',lang==='uk'?'EN':'УКР');btn('ponds',tr('Ставки','Ponds'));btn('mclose',tr('Закрити','Close'));btn('listen',tr('Мелодія','Melody'),'M');btn('clisten',tr('Послухати','Listen'));btn('cgo',tr('Почати','Start'));btn('hint',tr('Підказка','Hint'),'H');btn('again',tr('Ще раз','Again'),'R');btn('next',lvI===LAST?tr('З початку','From the start'):tr('Далі','Next'),'N');
 $('rep').textContent=tr('ПОВТОР · дотик пропускає','REPLAY · tap to skip');sndLabel();const L=LEVELS[lvI];$('lvname').textContent=(posOf(lvI)+1)+'. '+nameOf(lvI);const c=CH.find(c=>c[0]===Math.floor(lvI/10));
 $('cnum').textContent=tr('РІВЕНЬ ','POND ')+(posOf(lvI)+1)+tr(' З ',' OF ')+ORDER.length+' · '+tr(c[1],c[2]).toUpperCase();$('cname').textContent=nameOf(lvI);$('ctext').textContent=lessonOf(lvI);subText()}
-function subText(){const L=LEVELS[lvI],n=echoLeft();$('sub').textContent=tr('Спроб: ','Tries: ')+tries+'. '+(L.tune?tr('Ведіть по воді: рядок «буде» показує, коли прозвучить кожна нота.','Move over the water: the “will be” row shows when each note will sound.'):tr('Луна: торкніться латаття','Echo: tap a lily')+(QS.length?tr(' або жабки',' or a frog'):'')+tr(', і побачите, звідки до нього дістане крапля. ',' to see where a drop can reach it from. ')+(n>99?'':tr('Лишилося: ','Left: ')+n+'.'))}
+function subText(){const L=LEVELS[lvI];$('sub').textContent=state==='done'?tr('Торкніться води, щоб спробувати ще раз.','Tap the water to try again.'):!lvI&&!tries?'':tr('Спроб: ','Tries: ')+tries+'. '+(!L.tune&&echoes.length?tr('Луну спитано: ','Echoes asked: ')+echoes.length+tr(' з ',' of ')+(BUOYS.length+QS.length)+'.':L.tune?tr('Ведіть по воді: рядок «буде» показує, коли прозвучить кожна нота.','Move over the water: the “will be” row shows when each note will sound.'):tr('Луна: торкніться латаття','Echo: tap a lily')+(QS.length?tr(' або жабки',' or a frog'):'')+tr(', і побачите, звідки до нього дістане крапля.',' to see where a drop can reach it from.'))}
 function paintLv(){if($('menu').classList.contains('on'))menu(1)}
-function setLevel(i){lvI=i;const L=LEVELS[i];buildLevel(L,L.stone?L.stone.slice():null);T=L.T;tries=0;marks=[];hintLv=0;lastRes=null;echoes=[];auto=null;store.set('pleso-level2',i);
+function setLevel(i){lvI=i;const L=LEVELS[i];buildLevel(L,L.stone?L.stone.slice():null);T=L.T;tries=0;marks=[];hintLv=0;lastRes=null;echoes=[];common=null;dead=0;why=null;auto=null;store.set('pleso-level2',i);
 paintLv();paintText();
 need=2.2+3.4*Math.sqrt(L.T/.18);if(WA){WA.level(L,{need,mood:moodOf(lvI),seed:lvI+1,blk});paintRocks()}
 $('listen').style.display=$('clisten').style.display=L.tune?'inline-block':'none';
 seed();reset();if(L.nocard){state='idle';card.classList.remove('on');idleText()}else{state='card';card.classList.add('on')}}
 function paintRocks(){if(WA)WA.mine(STONE)}
-function begin(){if(state!=='card')return;if(AUTO[lvI]!=null)auto={t:0,k:0};card.classList.remove('on');state='idle';idleText()}
+function begin(){if(state!=='card')return;if(AUTO[lvI]!=null&&!doneSet.has(lvI))auto={t:0,k:0};card.classList.remove('on');state='idle';idleText()}
 function idleText(){const L=LEVELS[lvI];subText();
-if(L.tune){say(tr('Хвиля має торкнутися латать у порядку мелодії. Ведіть по воді: рядок «буде» показує ритм. Далі від латаття означає пізніше.','The wave must touch the lilies in the order of the melody. Move over the water: the “will be” row shows the rhythm. Farther from a lily means later.'));return}
-if(L.drops===2){say(plan?tr('Тепер друга крапля. Вони впадуть разом. Торкніться першої, щоб її прибрати.','Now the second drop. They fall together. Tap the first one to take it back.'):tr('Поставте дві краплі. Де хвилі зустрінуться одночасно, там вода підніметься вдвічі вище.','Place two drops. Where their waves meet at the same moment, the water rises twice as high.'));return}
+if(L.tune){say(matchMedia('(pointer:coarse)').matches?tr('Хвиля має торкнутися латать у порядку мелодії. Ведіть пальцем по воді й відпустіть, коли рамка вгорі стане зеленою.','The wave must touch the lilies in the order of the melody. Slide a finger over the water and let go when the frame above turns green.'):tr('Хвиля має торкнутися латать у порядку мелодії. Ведіть мишею по воді й клацніть, коли рамка вгорі стане зеленою.','The wave must touch the lilies in the order of the melody. Move the mouse over the water and click when the frame above turns green.'));return}
+if(L.drops===2){say(plan?tr('Відсотки — робота першої краплі. Торкніться латаття: луна покаже, звідки друга додасть решту. Першу можна прибрати дотиком.','The numbers are what the first drop does alone. Tap a lily: its echo shows where the second one adds the rest. Tap the first drop to take it back.'):tr('Поставте дві краплі. Де хвилі зустрінуться одночасно, там вода підніметься вдвічі вище.','Place two drops. Where their waves meet at the same moment, the water rises twice as high.'));return}
 if(STONE){say(tr('Спершу пересуньте свій камінь: за ним буде тиша. Потім киньте краплю.','First move your stone: the water behind it stays calm. Then place the drop.'));return}
 say(lvI===0&&!tries?tr('Торкніться води біля латаття: упаде крапля, і хвиля його розкриє.','Tap the water near the lily: a drop falls, and its wave opens the flower.'):tr('Одна крапля має розкрити всі латаття до пунктирного кола. Не знаєте, звідки? Торкніться латаття: луна покаже.','One drop must open every lily up to its dotted circle. Not sure where from? Tap a lily: the echo will show you.'))}
-function reset(){simReset();if(state!=='card')state='idle';splash=null;fall=null;spray=[];plan=null;why=null;wasLit=[0,0,0,0,0,0];bursts=[];litOrder=[];closing=false;phase='';camGoal=0;camDur=0.7;finGoal=0;tscale=1;dropAt=null;dropOn=0;dropT=-1;focGoal=0;foc=0;flyGoal=0;fly=0;leap=null;leapT=0;lastRes=null;lastJ=null;
-stage.classList.remove('fin');finEl.classList.remove('on');$('rep').classList.remove('on');$('next').style.display='none';if(state==='idle'){idleText();const h=tries>=7?3:tries>=5?2:tries>=3?1:0;if(h>hintLv)hintLv=h;if(hintLv)showHint()}}
+function reset(){const w=state==='done'?why:null;simReset();if(state!=='card')state='idle';splash=null;fall=null;spray=[];plan=null;why=null;wasLit=[0,0,0,0,0,0];bursts=[];litOrder=[];closing=false;phase='';camGoal=0;camDur=0.7;finGoal=0;tscale=1;dropAt=null;dropOn=0;dropT=-1;focGoal=0;foc=0;flyGoal=0;fly=0;leap=null;leapT=0;lastRes=null;lastJ=null;
+stage.classList.remove('fin');finEl.classList.remove('on');$('rep').classList.remove('on');$('next').style.display='none';if(state==='idle'){idleText();const h=tries>=7?3:tries>=5?2:tries>=3?1:0;if(h>hintLv)hintLv=h;if(hintLv)showHint();else if(w&&!LV.tune)echoGo({x:w.x,y:w.y,k:w.k,q:w.q},1)}}
 // Hints lead, each a step further: 1 all the echoes, 2 the winning water itself, 3 the exact spots; taps near a marked spot land on it.
 function showHint(){const L=LEVELS[lvI];
 if(hintLv===1){if(L.tune)say(tr('Підказка 1: ','Hint 1: ')+lessonOf(lvI));else{say(tr('Підказка 1: усі луни відразу. Шукайте воду, де перетнулися всі кольори','Hint 1: all the echoes at once. Look for the water where all the colours overlap')+(QS.length?tr(' і немає червоної.',' and there is no red.'):'.'));for(const b of BUOYS.map((p,k)=>({x:p[0],y:p[1],k,q:0})).concat(QS.map((p,k)=>({x:p[0],y:p[1],k,q:1}))))if(!echoes.some(e=>e.k===b.k&&e.q===b.q))echoes.push({...b,run:echoNew(b.x,b.y),tt:travel(b.x,b.y),age:0})}return}
@@ -400,10 +450,12 @@ function hint(){if(state==='card'||state==='win')return;if(hintLv<3)hintLv++;if(
 let sol=null;
 // returns true when it has nothing to do, so the echoes may go on
 function solStep(){if(hintLv<2||dragS)return true;if(LV.drops===2&&!plan){sol=null;return true}const key=[lvI,STONE,plan&&plan[0]].join();
-if(!sol||sol.key!==key){const S=BUOYS.concat(QS);sol={key,jobs:S.map(([x,y])=>({e:echoNew(x,y),m:new Float32Array(N*N),a:new Map(),b:null})),i:0,img:null,n:0};
-if(plan){sol.jobs.forEach(j=>j.b=new Float32Array(STEPS));simReset();simDrop(plan[0][0],plan[0][1]);for(let n=0;n<STEPS;n++){simTick();S.forEach(([x,y],k)=>sol.jobs[k].b[n]=U[y*N+x])}simReset()}}
-if(sol.img)return true;const j=sol.jobs[sol.i],t0=performance.now();for(;j.e.n<STEPS&&performance.now()-t0<30;){const n=j.e.n;echoTick(j.e);if(LV.tune)echoRead(j.e,3,(i,v)=>{if(Math.abs(v)>=LV.T&&!j.a.has(i))j.a.set(i,n+1)});else if(j.b)echoRead(j.e,3,(i,v)=>{const w=Math.abs(v+j.b[n]);if(n>14&&w>j.m[i])j.m[i]=w});else if(n>14)echoRead(j.e,3)}
-if(j.e.n<STEPS)return;if(!j.b&&!LV.tune)j.m=j.e.m;if(++sol.i<sol.jobs.length)return;
+if(!sol||sol.key!==key){const pb=plan&&planBase();if(pb&&!pb.top)return;const S=BUOYS.concat(QS);sol={key,jobs:S.map(([x,y])=>({e:echoNew(x,y),m:new Float32Array(N*N),a:new Map(),b:null})),i:0,img:null,n:0};
+if(pb)sol.jobs.forEach((j,k)=>j.b=pb.b[k]);else if(plan){sol.jobs.forEach(j=>j.b=new Float32Array(STEPS));simReset();simDrop(plan[0][0],plan[0][1]);for(let n=0;n<STEPS;n++){simTick();S.forEach(([x,y],k)=>sol.jobs[k].b[n]=U[y*N+x])}simReset()}}
+if(sol.img)return true;const j=sol.jobs[sol.i],t0=performance.now();
+if(FAR.ok()){for(const q of sol.jobs)FAR.ask(q.e,LV.tune?{first:1,from:0,T:LV.T}:q.b?{first:1,from:15,b:q.b}:{first:1,from:15});if(!j.e.r)return;if(LV.tune)j.a={get:i=>j.e.r[i]};else if(j.b)j.m=j.e.r;else j.e.m=j.e.r}
+else for(;j.e.n<STEPS&&performance.now()-t0<14;){const n=j.e.n;echoTick(j.e);if(LV.tune)echoRead(j.e,3,(i,v)=>{if(Math.abs(v)>=LV.T&&!j.a.has(i))j.a.set(i,n+1)});else if(j.b)echoRead(j.e,3,(i,v)=>{const w=Math.abs(v+j.b[n]);if(n>14&&w>j.m[i])j.m[i]=w});else if(n>14)echoRead(j.e,3)}
+if(j.e.n<STEPS&&!j.e.r)return;if(!j.b&&!LV.tune)j.m=j.e.m;if(++sol.i<sol.jobs.length)return;
 const c=document.createElement('canvas');c.width=c.height=N;const cx=c.getContext('2d'),keep=ARR,nb=BUOYS.length;cx.fillStyle='#4dff9a';
 for(let y=3;y<N-1;y+=3)for(let x=3;x<N-1;x+=3){const i=y*N+x;if(!canDrop(x,y)||onStone(x,y)||(plan&&Math.hypot(plan[0][0]-x,plan[0][1]-y)<7))continue;let ok;
 if(LV.tune){ARR=sol.jobs.map(q=>q.a.get(i)||0);ok=judge().ok}else ok=sol.jobs.every((q,k)=>k<nb?q.m[i]>=LV.T:q.m[i]<LV.Tq);if(ok){sol.n++;cx.beginPath();cx.arc(x+.5,y+.5,2.5,0,7);cx.fill()}}
@@ -420,47 +472,87 @@ else if(hintLv>=3)dot(L.best[0],L.best[1],K,px,now)}
 function secondBest(){const p=plan&&plan[0];if(!p)return null;if(Math.hypot(p[0]-LV.best[0],p[1]-LV.best[1])<2)return LV.best2;if(Math.hypot(p[0]-LV.best2[0],p[1]-LV.best2[1])<2)return LV.best;return null}
 // with a hint on, a tap near the marked spot is a tap on it: a finger is not a needle
 function snap(x,y){if(hintLv<2||LV.tune&&hintLv<3)return[x,y];const c=LV.drops===2?(plan?(hintLv>=3?[secondBest()]:[]):[LV.best,LV.best2]):hintLv>=3?[LV.best]:[];for(const b of c)if(b&&Math.hypot(b[0]-x,b[1]-y)<6)return b.slice();return[x,y]}
+// the same for the bright water: a touch just beside it counts as a touch on it
+function toBright(x,y){if(hintLv>1||!common||!common.n||echoes.length<BUOYS.length+QS.length||x<0||y<0||x>=N||y>=N||common.F[y*N+x]>=1)return[x,y];let b=[x,y],bd=4.6;for(let j=-4;j<=4;j++)for(let i=-4;i<=4;i++){const X=x+i,Y=y+j,d=Math.hypot(i,j);if(X>0&&Y>0&&X<N&&Y<N&&d<bd&&common.F[Y*N+X]>=1){bd=d;b=[X,Y]}}return b}
 function startFall(x,y){fall={x,y,t:0};state='fall';say(tr('Крапля падає…','The drop is falling…'))}
 function drop(x,y){fall=null;spray=[];dropAt=[x,y];dropT=0;dropOn=1;drops=plan&&plan[1]?plan:[[x,y]];plan=null;dropAll();for(const[a,b]of drops)trains.push({x:a+.5,y:b+.5,t:0,a:.34});if(drops[1])for(let k=0;k<12;k++){const a=Math.random()*6.28,v=4+Math.random()*7;spray.push({x:drops[1][0]+.5+Math.cos(a)*2,y:drops[1][1]+.5+Math.sin(a)*2,z:1.5,vx:Math.cos(a)*v,vy:Math.sin(a)*v,vz:7+Math.random()*9,r:.12+.22*Math.random(),t:0,done:0})}state='run';tries++;subText();for(const[a,b]of drops)marks.push({x:a,y:b,s:-1});splash={x,y,t:0};lastRes=null;say(tr('Хвиля йде… Торкніться, щоб пришвидшити.','The wave is on its way… Tap to speed it up.'));for(const[a]of drops)plop(a)}
 function ring(x,y,amp){trains.push({x:x+.5,y:y+.5,t:0,a:amp*.4});for(let j=-6;j<=6;j++)for(let i=-6;i<=6;i++){const X=x+i,Y=y+j;if(X<1||Y<1||X>=N-1||Y>=N-1||blk[Y*N+X])continue;const v=-amp*Math.exp(-(i*i+j*j)/6);U[Y*N+X]+=v;P[Y*N+X]+=v}}
 function dropAll(){for(const[x,y]of drops)simDrop(x,y)}
 function score(){if(!marks.length)return;let v;if(LV.tune){const j=judge();v=j.ok?1:Math.max(0.2,0.95-j.err/70)}else v=woke()?0.5:Math.min(...MX)/T;for(const m of marks.slice(-drops.length))m.s=v}
 function win(){state='win';$('sub').textContent='';phase='A';finT=0;ringT=-1;theta=0;pickSide();win.n=0;score();doneSet.add(lvI);store.set('pleso-done2',[...doneSet].join(','));paintLv();
-const n=BUOYS.length;if(tries===1&&!hintLv){firstSet.add(lvI);store.set('pleso-first',[...firstSet].join(','))}
+const n=BUOYS.length;if(tries===1&&!hintLv){firstSet.add(lvI);store.set('pleso-first',[...firstSet].join(','));if(!LV.tune&&!echoes.length){blindSet.add(lvI);store.set('pleso-blind',[...blindSet].join(','))}}
 $('fint').textContent=n===1?tr('Латаття розкрилося','The lily has opened'):n===2?tr('Обидва розкрилися','Both have opened'):n===3?tr('Усі три розкрилися','All three have opened'):n===4?tr('Усі чотири розкрилися','All four have opened'):tr('Усі латаття розкрилися','All the lilies have opened');
-$('fins').textContent=tries===1?tr('з першої спроби ★','on the first try ★'):tr('спроба № ','try no. ')+tries;if(lvI===LAST&&!LV.tune){$('fint').textContent=ORDER.length===70?tr('Усі сімдесят ставків','All seventy ponds'):tr('Усі ставки','All the ponds');$('fins').textContent=tr('плесо засинає','the water falls asleep')}
+$('fins').textContent=tries===1&&!hintLv?(echoes.length||LV.tune?tr('з першої спроби ★','on the first try ★'):tr('з першої спроби, без луни ★★','on the first try, without an echo ★★')):tr('спроба № ','try no. ')+tries;if(lvI===LAST&&!LV.tune){$('fint').textContent=ORDER.length===70?tr('Усі сімдесят ставків','All seventy ponds'):tr('Усі ставки','All the ponds');$('fins').textContent=tr('плесо засинає','the water falls asleep')}
 if(LV.tune){$('fint').textContent=tr('Ставок зіграв ','The pond played ')+tuneOf(LV.tune);$('fins').textContent='★'.repeat(stars)+'☆'.repeat(3-stars)+(stars===3?tr('  ритм точний','  perfect rhythm'):stars===2?tr('  ритм майже точний','  almost perfect rhythm'):tr('  порядок правильний, ритм ще можна вирівняти','  right order, the rhythm could be tighter'))}
 say(LV.tune?tr('Мелодія прозвучала правильно.','The melody sounded right.'):tr('Хвиля підняла всі латаття до межі, і вони розкрилися.','The wave lifted every lily high enough, and they opened.'));$('next').style.display='inline-block';
 if(!LV.tune)[0,2,3].forEach((k,j)=>tone(NOTES[k]/2,0.25+j*0.09,1.6,0.07))}
 function next(){setLevel(ORDER[(posOf(lvI)+1)%ORDER.length])}
 const DIRS=[];for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){if(!dx&&!dy)continue;const gcd=(a,b)=>b?gcd(b,a%b):a;if(gcd(Math.abs(dx),Math.abs(dy))!==1)continue;DIRS.push([dx,dy,Math.hypot(dx,dy)])}
-function travel(sx,sy){const d=new Float64Array(N*N).fill(1e9),par=d.par=new Int32Array(N*N).fill(-1),hp=[],hk=[];const push=(i,k)=>{let n=hp.length;hp.push(i);hk.push(k);while(n>0){const p=(n-1)>>1;if(hk[p]<=k)break;hp[n]=hp[p];hk[n]=hk[p];n=p}hp[n]=i;hk[n]=k};
-const pop=()=>{const ti=hp[0],tk=hk[0],li=hp.pop(),lk=hk.pop(),len=hp.length;if(len){let n=0;for(;;){let c=n*2+1;if(c>=len)break;if(c+1<len&&hk[c+1]<hk[c])c++;if(hk[c]>=lk)break;hp[n]=hp[c];hk[n]=hk[c];n=c}hp[n]=li;hk[n]=lk}return[ti,tk]};
-d[sy*N+sx]=0;push(sy*N+sx,0);while(hp.length){const[i,k]=pop();if(k>d[i])continue;if(k>265)break;const x=i%N,y=(i-x)/N;
-for(const[dx,dy,len]of DIRS){const X=x+dx,Y=y+dy;if(X<1||Y<1||X>=N-1||Y>=N-1)continue;const j=Y*N+X;if(blk[j])continue;let ok=1,cs=c2[i]+c2[j],cn=2;const m=Math.max(Math.abs(dx),Math.abs(dy));for(let q=1;q<m;q++){const mi=Math.round(y+dy*q/m)*N+Math.round(x+dx*q/m);if(blk[mi]){ok=0;break}cs+=c2[mi];cn++}if(!ok)continue;
-const nk=k+len/Math.sqrt(cs/cn);if(nk<d[j]){d[j]=nk;par[j]=i;push(j,nk)}}}return d}
-function contour(d,lv,K){const p=new Path2D();for(let y=1;y<N-2;y++)for(let x=1;x<N-2;x++){const i=y*N+x,a=d[i],b=d[i+1],c=d[i+N+1],e=d[i+N];if(a>1e8||b>1e8||c>1e8||e>1e8)continue;const lo=Math.min(a,b,c,e);if(lo>lv||Math.max(a,b,c,e)<lv)continue;const pts=[];
+// the roads between cells are priced once per pond; after that every move of the mouse only walks them
+let roads=null;const RO=DIRS.map(([dx,dy])=>dy*N+dx),BK=Array.from({length:267},()=>[]);
+function roadMap(){let h=0;for(let i=0;i<N*N;i++)h=(h*31+(blk[i]?7:c2[i]*4096)|0);if(roads&&roads.h===h)return roads.w;const w=new Float64Array(N*N*DIRS.length).fill(1e9);
+DIRS.forEach(([dx,dy,len],k)=>{const m=Math.max(Math.abs(dx),Math.abs(dy)),mid=[];for(let q=1;q<m;q++)mid.push([Math.round(9+dy*q/m)-9,Math.round(9+dx*q/m)-9]);
+for(let y=Math.max(1,1-dy);y<Math.min(N-1,N-1-dy);y++)for(let x=Math.max(1,1-dx);x<Math.min(N-1,N-1-dx);x++){const i=y*N+x,j=i+RO[k];if(blk[j])continue;let ok=1,cs=c2[i]+c2[j];for(const[a,b]of mid){const mi=(y+a)*N+x+b;if(blk[mi]){ok=0;break}cs+=c2[mi]}if(ok)w[i*DIRS.length+k]=len/Math.sqrt(cs/(2+mid.length))}});
+roads={h,w};return w}
+function travel(sx,sy){const w=roadMap(),D=DIRS.length,d=new Float64Array(N*N).fill(1e9),par=d.par=new Int32Array(N*N).fill(-1),s=sy*N+sx,seen=new Uint8Array(N*N);d[s]=0;for(const q of BK)q.length=0;BK[0].push(s);
+// no road is shorter than one step of these shelves, so a shelf is finished once it is reached
+for(let b=0;b<266;b++){const q=BK[b];for(let n=0;n<q.length;n++){const i=q[n],k=d[i];if(seen[i]||k>265)continue;seen[i]=1;for(let r=0,e=i*D;r<D;r++,e++){const nk=k+w[e];if(nk>=1e9)continue;const j=i+RO[r];if(nk<d[j]){d[j]=nk;par[j]=i;if(nk<266)BK[nk|0].push(j)}}}}return d}
+function cut(p,x,y,a,b,c,e,lv,K){const pts=[];
 if((a<lv)!==(b<lv))pts.push(x+(lv-a)/(b-a),y);if((b<lv)!==(c<lv))pts.push(x+1,y+(lv-b)/(c-b));if((e<lv)!==(c<lv))pts.push(x+(lv-e)/(c-e),y+1);if((a<lv)!==(e<lv))pts.push(x,y+(lv-a)/(e-a));
-for(let q=0;q+3<pts.length;q+=4){p.moveTo((pts[q]+.5)*K,(pts[q+1]+.5)*K);p.lineTo((pts[q+2]+.5)*K,(pts[q+3]+.5)*K)}}return p}
+for(let q=0;q+3<pts.length;q+=4){p.moveTo((pts[q]+.5)*K,(pts[q+1]+.5)*K);p.lineTo((pts[q+2]+.5)*K,(pts[q+3]+.5)*K)}}
+function contour(d,lv,K){const p=new Path2D();for(let y=1;y<N-2;y++)for(let x=1;x<N-2;x++){const i=y*N+x,a=d[i],b=d[i+1],c=d[i+N+1],e=d[i+N];if(a>1e8||b>1e8||c>1e8||e>1e8)continue;if(Math.min(a,b,c,e)>lv||Math.max(a,b,c,e)<lv)continue;cut(p,x,y,a,b,c,e,lv,K)}return p}
+// seven rings 40 steps apart, in one walk over the pond
+function rings(d,from,K){const P=Array.from({length:7},()=>new Path2D());for(let y=1;y<N-2;y++)for(let x=1;x<N-2;x++){const i=y*N+x,a=d[i],b=d[i+1],c=d[i+N+1],e=d[i+N],hi=Math.max(a,b,c,e);if(hi>1e8)continue;const k=Math.floor((hi-from)/40),lv=from+k*40;if(k<0||k>6||Math.min(a,b,c,e)>lv)continue;cut(P[k],x,y,a,b,c,e,lv,K)}return P}
 // The plan: what a player can know before the drop. Three drawings, all computed from the same water the level runs on.
 //  1. Paths: the quickest way from the drop to each lily; a wave bends around stones, through gaps and over shoals, and so does the line.
 //  2. Echo: tap a lily and its own ripple runs out. The coloured water is every spot a drop opens that lily from (around a frog: every spot that wakes it).
 //  3. Why: after a miss the weakest lily is marked, and the same drop is replayed unseen without the weeds, the stones or the walls to find what robbed the wave.
 const ECOL=['255,214,107','120,214,255','255,150,205','180,240,130','205,170,255','255,175,115'],QCOL='255,96,80',AUTO={1:1,50:1,60:1};
 let echoes=[],auto=null,plan=null,drops=[[60,60]],why=null,dragS=false,dragBad=false,misses=0;
-function echoLeft(){return 999}
 function echoAt(x,y){let b=null,bd=7.5;BUOYS.forEach((p,k)=>{const d=Math.hypot(p[0]-x,p[1]-y);if(d<bd){bd=d;b={x:p[0],y:p[1],k,q:0}}});QS.forEach((p,k)=>{const d=Math.hypot(p[0]-x,p[1]-y);if(d<bd){bd=d;b={x:p[0],y:p[1],k,q:1}}});return b}
-function echoGo(b){if(echoes.some(e=>e.k===b.k&&e.q===b.q))return;if(echoLeft()<1){say(tr('Луни скінчилися. Решту продумайте самі: після кожного промаху додається ще одна.','No echoes left. Work out the rest yourself: every miss gives one more.'));return}
-echoes.push({...b,run:echoNew(b.x,b.y),tt:travel(b.x,b.y),age:0});subText();
-say(b.q?tr('Луна від жабки: червона вода — місця, звідки крапля її розбудить.','The frog’s echo: from the red water a drop would wake it.'):LEVELS[lvI].drops===2?tr('Луна від латаття: кільця — рівні відстані. Дві краплі на одному кільці зійдуться тут одночасно.','The lily’s echo: each ring is one distance. Two drops on the same ring meet here at the same moment.'):tr('Луна від латаття: з кольорової води крапля його розкриє. Де зони всіх латать перетнуться, туди й кидайте.','The lily’s echo: a drop in the coloured water opens it. Where the zones of all the lilies overlap is the place.'))}
-function echoRedo(){for(const e of echoes){e.run=echoNew(e.x,e.y);e.tt=travel(e.x,e.y);e.img=null;e.path=null;e.age=0}}
-function echoLimit(e){return e.q?LV.Tq:LV.T*(LV.drops===2?.5:1)}
-function echoDone(e){const M=e.run.m,F=e.F=new Float64Array(N*N),c=document.createElement('canvas');c.width=c.height=N;const cx=c.getContext('2d'),im=cx.createImageData(N,N),lim=echoLimit(e),col=(e.q?QCOL:ECOL[e.k%6]).split(',');
+function echoGo(b,miss){const old=echoes.some(e=>e.k===b.k&&e.q===b.q);if(old&&!miss)return;if(!old){common=null;echoes.push({...b,run:echoNew(b.x,b.y),tt:travel(b.x,b.y),age:0});subText()}
+if(miss){say(b.q&&STONE?tr('Червона вода будить жабку, і ваша крапля впала в неї. Пересуньте камінь так, щоб він затулив жабку.','The red water wakes the frog, and your drop fell in it. Move the stone so that it shields the frog.'):b.q?tr('Ваша крапля впала в червону воду: звідти хвиля будить жабку. Киньте поза червоною.','Your drop fell in the red water: from there the wave wakes the frog. Drop outside the red.'):LV.drops===2?tr('Цьому лататтю забракло хвилі. Кільця навколо нього — рівні відстані: поставте обидві краплі на одне кільце.','This lily was short of water. The rings around it are equal distances: put both drops on the same ring.'):tr('Ваша крапля впала поза кольоровою водою. Киньте в кольорову: звідти це латаття розкриється.','Your drop fell outside the coloured water. Drop inside it: from there this lily opens.'));return}
+say(b.q?tr('Луна від жабки: червона вода — місця, звідки крапля її розбудить.','The frog’s echo: from the red water a drop would wake it.'):LEVELS[lvI].drops===2?tr('Поставте дві краплі на одне кільце: їхні хвилі дійдуть до латаття одночасно і складуться.','Put two drops on the same ring: their waves reach the lily at the same moment and add up.'):tr('Луна від латаття: з кольорової води крапля його розкриє. Де зони всіх латать перетнуться, туди й кидайте.','The lily’s echo: a drop in the coloured water opens it. Where the zones of all the lilies overlap is the place.'))}
+function echoRedo(){common=null;for(const e of echoes){e.memo=null;e.m2=e.pk?new Float32Array(N*N):null;e.run=echoNew(e.x,e.y);e.tt=travel(e.x,e.y);e.img=null;e.path=null;e.age=0}}
+// Two drops: waves simply add. Once the first drop is placed, its own wave at every lily and frog is worked out ahead, and the echo then
+// answers the next question: from where does the second drop, together with the first, open this lily?
+const planKey=()=>LV.drops===2&&plan?plan[0].join():'';
+let base=null;
+// worked out a slice per frame on water of its own, so that neither the picture nor the finger has to wait
+function planBase(){const key=planKey();if(!key)return null;if(!base||base.key!==key||base.lv!==lvI)base={key,lv:lvI,n:0,b:BUOYS.concat(QS).map(()=>new Float32Array(STEPS)),top:null,w:[new Float32Array(N*N),new Float32Array(N*N),new Float32Array(N*N),[],[],[],0]};
+if(base.top)return base;const own=[U,P,Q,MX,ARR,MQ,STEP],S=BUOYS.concat(QS),t0=performance.now();[U,P,Q,MX,ARR,MQ,STEP]=base.w;if(!base.n){simReset();simDrop(plan[0][0],plan[0][1])}
+while(base.n<STEPS&&performance.now()-t0<12){simTick();S.forEach(([x,y],k)=>base.b[k][base.n]=U[y*N+x]);base.n++}
+base.w=[U,P,Q,MX,ARR,MQ,STEP];if(base.n>=STEPS){base.top=[...MX];base.w=null}[U,P,Q,MX,ARR,MQ,STEP]=own;return base}
+// The common water: every spot that suits all the lilies and frogs asked so far. This is the whole way of solving a pond: ask, compare, drop.
+let common=null,dead=0;
+function meet(){if(echoes.length<2&&!planKey()||LV.drops===2&&!planKey()||!echoes.length||echoes.some(e=>e.run||!e.F))return null;const key=planKey()+'|'+echoes.map(e=>e.k+','+e.q).join(' ');if(common&&common.key===key)return common;
+const F=new Float32Array(N*N);let n=0;for(const[m,sure,few]of[[1.03,1,250],[1.03,0,60],[1,0,24]]){n=0;for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x;let v=canDrop(x,y)&&!(STONE&&Math.hypot(x-STONE[0],y-STONE[1])<STONE[2]+2)&&!(plan&&Math.hypot(plan[0][0]-x,plan[0][1]-y)<7)?9:0;
+for(const e of echoes){if(!v)break;const l=echoLimit(e);const f=(sure?e.S:e.F)[i];v=Math.min(v,e.q?l/m/Math.max(1e-9,f):f/l/m)}F[i]=v;if(v>=1)n++}if(n>few)break}
+if(n<=24)n=0;   // a few crumbs by the shore are no place to aim at
+const c=document.createElement('canvas');c.width=c.height=N;const cx=c.getContext('2d'),im=cx.createImageData(N,N);for(let i=0;i<N*N;i++)if(F[i]>=1){im.data[i*4]=255;im.data[i*4+1]=238;im.data[i*4+2]=170;im.data[i*4+3]=92}cx.putImageData(im,0,0);
+common={key,F,n,img:c,path:null,age:0};const left=BUOYS.length+QS.length-echoes.length;
+if(hintLv<2&&state==='idle')say(!n?(STONE?tr('Спільної води немає. Пересуньте камінь так, щоб він затулив жабку: червона луна відступить.','There is no common water. Move the stone so that it shields the frog: the red echo will draw back.'):plan?tr('З такою першою краплею спільної води немає. Торкніться її, щоб прибрати, і поставте інакше.','With this first drop there is no common water. Tap it to take it back, and place it elsewhere.'):tr('Тут зони не перетинаються.','The zones do not overlap here.'))+(++dead>=3&&hintLv<2?tr(' Якщо важко, двічі натисніть «Підказка»: гра покаже місце.',' If it is hard, press “Hint” twice: the game will show the place.'):''):
+left?tr('Світла вода підходить усім, кого ви спитали. Лишилося спитати: ','The bright water suits everyone you have asked. Still to ask: ')+left+'.':plan?tr('Світла вода: звідси друга крапля разом із першою розкриє все. Киньте її туди.','The bright water: from there the second drop, together with the first, opens everything. Drop it there.'):tr('Світла вода підходить усім. Киньте краплю туди.','The bright water suits them all. Place the drop there.'));return common}
+function echoLimit(e){return e.q?LV.Tq:LV.T*(LV.drops===2&&!planKey()?.5:1)}
+function echoDone(e){const M=e.m2||e.run.m,F=e.F=new Float64Array(N*N),S=e.S=new Float64Array(N*N),W=new Float32Array(N*N),c=document.createElement('canvas');c.width=c.height=N;const cx=c.getContext('2d'),im=cx.createImageData(N,N),lim=echoLimit(e),col=(e.q?QCOL:ECOL[e.k%6]).split(',');
+// S is the careful reading: every third cell also listens to its neighbours, and the less lucky of them counts
+if(!e.m2)for(let y=3;y<N-1;y+=3)for(let x=3;x<N-1;x+=3){const i=y*N+x,q=[i-3,i+3,i-3*N,i+3*N].filter(j=>M[j]>0).map(j=>M[j]);W[i]=.45*M[i]+.55*(e.q?Math.max(M[i],...q):Math.min(M[i],...q))}
 for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,X=Math.min(N-6,Math.max(3,x)),Y=Math.min(N-6,Math.max(3,y)),a=Math.floor(X/3)*3,b=Math.floor(Y/3)*3,u=(X-a)/3,v=(Y-b)/3;
-const f=(M[b*N+a]*(1-u)+M[b*N+a+3]*u)*(1-v)+(M[(b+3)*N+a]*(1-u)+M[(b+3)*N+a+3]*u)*v;F[i]=blk[i]?1e9:f;if(!blk[i]&&f>=lim){im.data[i*4]=col[0];im.data[i*4+1]=col[1];im.data[i*4+2]=col[2];im.data[i*4+3]=e.q&&(x+y)%6<3?105:52}}
-cx.putImageData(im,0,0);e.img=c;e.run=null;e.age=0}
+const f=e.m2?M[i]:(M[b*N+a]*(1-u)+M[b*N+a+3]*u)*(1-v)+(M[(b+3)*N+a]*(1-u)+M[(b+3)*N+a+3]*u)*v;F[i]=blk[i]?1e9:f;S[i]=e.m2?f:(W[b*N+a]*(1-u)+W[b*N+a+3]*u)*(1-v)+(W[(b+3)*N+a]*(1-u)+W[(b+3)*N+a+3]*u)*v;if(!blk[i]&&f>=lim){im.data[i*4]=col[0];im.data[i*4+1]=col[1];im.data[i*4+2]=col[2];im.data[i*4+3]=e.q&&(x+y)%6<3?105:52}}
+cx.putImageData(im,0,0);e.img=c;e.run=null;e.age=0;(e.memo=e.memo||{})[e.pk||'']={img:c,F,S}}
 // the echo is computed a slice per frame, so the ring that runs out of the lily is the calculation itself
-function echoStep(dt){for(const e of echoes){e.age+=dt;if(!e.run)continue;const t0=performance.now(),lim=Math.min(60,Math.max(14,dt*600));for(;e.run.n<STEPS&&performance.now()-t0<lim;){echoTick(e.run);if(e.run.n>14)echoRead(e.run,3)}if(e.run.n>=STEPS)echoDone(e);return}
+// It is worked out on a second thread by the very same lines of code, so the picture never waits for it; without threads, a slice per frame does.
+const FAR=(()=>{try{const src=document.currentScript.textContent,core=src.slice(src.indexOf('//CORE'+'>'),src.indexOf('//<'+'CORE'));
+const work=()=>{let q=[],key='',on=0;const turn=()=>{const t0=performance.now();while(q.length&&performance.now()-t0<24){const j=q[0],e=j.e,n=e.n;echoTick(e);if(n>=j.from&&(j.every===1||n&1)){if(j.T)echoRead(e,j.step,(i,v)=>{if(!j.r[i]&&Math.abs(v)>=j.T)j.r[i]=n+1});else if(j.b)echoRead(e,j.step,(i,v)=>{const w=Math.abs(v+j.b[n]);if(w>j.r[i])j.r[i]=w});else echoRead(e,j.step)}
+if(e.n>=STEPS){q.shift();postMessage({id:j.id,n:e.n,r:j.b||j.T?j.r:e.m})}}if(q.length){postMessage({id:q[0].id,n:Math.min(STEPS-1,q[0].e.n)});setTimeout(turn)}else on=0};
+onmessage=({data:d})=>{if(d.key!==key){key=d.key;q=[];buildLevel(d.L,d.stone)}q=q.filter(j=>d.live.includes(j.id));const j={...d.job,e:echoNew(d.job.x,d.job.y),r:new Float32Array(N*N)};if(d.job.first){const k=q.findIndex(x=>!x.first);q.splice(k<0?q.length:k,0,j)}else q.push(j);if(!on){on=1;turn()}}};
+const u=URL.createObjectURL(new Blob([core+'\n('+work+')()'],{type:'text/javascript'})),w=new Worker(u),runs=new Map();let id=0,alive=true;
+w.onmessage=({data:d})=>{const e=runs.get(d.id);if(!e)return;e.n=d.n;if(d.r){e.r=d.r;runs.delete(d.id)}};w.onerror=e=>{e.preventDefault();alive=false;for(const x of runs.values()){x.job=0;x.n=0}runs.clear()};
+return{ok:()=>alive,ask(e,job){if(e.job)return;const used=new Set(echoes.map(x=>x.run).concat(sol?sol.jobs.map(x=>x.e):[]));for(const[k,x]of runs)if(!used.has(x))runs.delete(k);e.job=++id;runs.set(id,e);const L=LEVELS[lvI];w.postMessage({key:lvI+'|'+STONE,L,stone:STONE,live:[...runs.keys()],job:{id,x:e.x,y:e.y,from:14,every:1,step:3,...job}})}}}catch(e){return{ok:()=>false}}})();
+function echoStep(dt){const pk=planKey();for(const e of echoes)if((e.pk||'')!==pk){e.pk=pk;common=null;e.path=null;const o=e.memo&&e.memo[pk];if(o){e.img=o.img;e.F=o.F;e.S=o.S;e.run=null}else{e.run=echoNew(e.x,e.y);e.img=null;e.F=null;e.m2=pk?new Float32Array(N*N):null}}
+const ready=!pk||planBase().top;if(state==='idle')meet();if(common)common.age+=dt;
+for(const e of echoes){e.age+=dt;if(!e.run||!ready)continue;const bk=pk&&base.b[e.q?BUOYS.length+e.k:e.k],m2=e.m2;if(FAR.ok()){FAR.ask(e.run,bk?{b:bk,step:1,every:2}:{});if(e.run.r){if(bk)m2.set(e.run.r);else e.run.m=e.run.r;echoDone(e);return}continue}
+const t0=performance.now(),lim=14;for(;e.run.n<STEPS&&performance.now()-t0<lim;){const n=e.run.n;echoTick(e.run);if(n>13&&(!bk||n&1))echoRead(e.run,bk?1:3,bk?(i,v)=>{const w=Math.abs(v+bk[n]);if(w>m2[i])m2[i]=w}:undefined)}if(e.run.n>=STEPS)echoDone(e);return}
 if(auto&&state==='idle'){auto.t+=dt;const all=BUOYS.map((p,k)=>({x:p[0],y:p[1],k,q:0})).concat(QS.map((p,k)=>({x:p[0],y:p[1],k,q:1})));if(auto.t>.7){auto.t=-1.2;if(auto.k<all.length)echoGo(all[auto.k++]);else auto=null}}}
 function pathTo(tt,x,y){let i=y*N+x;const p=[];if(tt[i]>1e8)return p;for(let g2=0;i>=0&&g2<400;g2++){p.push([i%N,Math.floor(i/N)]);i=tt.par[i]}p.reverse();for(let r=0;r<3;r++)for(let k=1;k<p.length-1;k++)p[k]=[(p[k-1][0]+2*p[k][0]+p[k+1][0])/4,(p[k-1][1]+2*p[k][1]+p[k+1][1])/4];return p}
 function drawPath(p,K,px,now,col,al,w){if(p.length<2)return;g.save();g.lineCap='round';g.lineJoin='round';const line=()=>{g.beginPath();p.forEach(([x,y],k)=>k?g.lineTo((x+.5)*K,(y+.5)*K):g.moveTo((x+.5)*K,(y+.5)*K));g.stroke()};
@@ -469,15 +561,17 @@ const a=p[p.length-1],b=p[Math.max(0,p.length-4)],th=Math.atan2(a[1]-b[1],a[0]-b
 // the places along a path where something happens to the wave: weeds damp it, a shoal lifts it, a pit hurries it, a wall's gap spreads it
 function drawPlan(K,px,now){
 if(hintLv<2)for(const e of echoes){const col=e.q?QCOL:ECOL[e.k%6];if(e.run){g.lineWidth=2.4*px;g.strokeStyle='rgba('+col+',.85)';g.stroke(contour(e.tt,4+e.run.n/STEPS*190,K));continue}
-const al=Math.min(1,e.age/.5)*(state==='idle'?1:state==='done'?.6:state==='win'?0:.3);g.save();g.globalAlpha=al;g.imageSmoothingEnabled=true;g.drawImage(e.img,0,0,size,size);if(!e.path||e.K!==K){e.K=K;e.path=contour(e.F,echoLimit(e),K);e.rings=[];if(LV.drops===2&&!e.q)for(let k=1;k<9;k++)e.rings.push(contour(e.tt,k*24,K))}
+const al=Math.min(1,e.age/.5)*(state==='idle'?1:state==='done'?.6:state==='win'?0:.3),cm=state==='idle'&&common&&common.n?1-(echoes.length<BUOYS.length+QS.length?.6:.82)*Math.min(1,common.age/.6):1;g.save();g.globalAlpha=al*cm;g.imageSmoothingEnabled=true;g.drawImage(e.img,0,0,size,size);if(!e.path||e.K!==K){e.K=K;e.path=contour(e.F,echoLimit(e),K);e.rings=[];if(LV.drops===2&&!e.q&&!planKey())for(let k=1;k<9;k++)e.rings.push(contour(e.tt,k*24,K))}
 g.lineWidth=2*px;g.strokeStyle='rgba('+col+',.95)';g.setLineDash(e.q?[5*px,4*px]:[]);g.stroke(e.path);g.setLineDash([]);g.lineWidth=1.2*px;g.strokeStyle='rgba('+col+',.5)';for(const r of e.rings)g.stroke(r);
-g.lineWidth=2.6*px;g.strokeStyle='rgba('+col+',.95)';g.beginPath();g.arc((e.x+.5)*K,(e.y+.5)*K,6.8*K,0,7);g.stroke();g.restore()}
+g.globalAlpha=al;g.lineWidth=2.6*px;g.strokeStyle='rgba('+col+',.95)';g.beginPath();g.arc((e.x+.5)*K,(e.y+.5)*K,6.8*K,0,7);g.stroke();g.restore()}
+if(state==='idle'&&hintLv<2&&common&&common.n){const a=Math.min(1,common.age/.6),b=.5+.5*Math.sin(now/420);if(!common.path||common.K!==K){common.K=K;common.path=contour(common.F,1,K)}
+g.save();g.globalAlpha=a*(.72+.28*b);g.imageSmoothingEnabled=true;g.drawImage(common.img,0,0,size,size);g.globalAlpha=a;g.lineWidth=5*px;g.strokeStyle='rgba(8,24,32,.45)';g.stroke(common.path);g.lineWidth=2.6*px;g.strokeStyle='#fff3c4';g.stroke(common.path);g.restore()}
 if(state==='idle'){
 // lilies that can still be asked ripple softly, so the eye finds that they answer a tap
-if(!LV.tune&&echoLeft()>0)BUOYS.concat(QS).forEach(([x,y],j)=>{const q=j>=BUOYS.length?1:0,k=q?j-BUOYS.length:j;if(echoes.some(e=>e.k===k&&e.q===q))return;const a=(now/2600+j*.23)%1;g.strokeStyle='rgba(255,255,255,'+(.4*(1-a))+')';g.lineWidth=1.4*px;g.beginPath();g.arc((x+.5)*K,(y+.5)*K,(6+a*4)*K,0,7);g.stroke()});
-if(plan){const[x,y]=plan[0];g.fillStyle='rgba(235,247,255,.95)';g.beginPath();g.arc((x+.5)*K,(y+.5)*K,5*px,0,7);g.fill();g.strokeStyle='rgba(8,24,32,.8)';g.lineWidth=1.5*px;g.stroke();label('1',(x+.5)*K,(y+.5)*K-13*px,px);if(!plan.tt)plan.tt=travel(x,y);BUOYS.forEach(([bx,by])=>drawPath(pathTo(plan.tt,bx,by),K,px,now,'160,215,255',.6*Math.exp(-plan.tt[by*N+bx]/190),2))}
+if(!LV.tune)BUOYS.concat(QS).forEach(([x,y],j)=>{const q=j>=BUOYS.length?1:0,k=q?j-BUOYS.length:j;if(echoes.some(e=>e.k===k&&e.q===q))return;const a=(now/2600+j*.23)%1;g.strokeStyle='rgba(255,255,255,'+(.4*(1-a))+')';g.lineWidth=1.4*px;g.beginPath();g.arc((x+.5)*K,(y+.5)*K,(6+a*4)*K,0,7);g.stroke()});
+if(plan){const[x,y]=plan[0];g.fillStyle='rgba(235,247,255,.95)';g.beginPath();g.arc((x+.5)*K,(y+.5)*K,5*px,0,7);g.fill();g.strokeStyle='rgba(8,24,32,.8)';g.lineWidth=1.5*px;g.stroke();label('1',(x+.5)*K,(y+.5)*K-13*px,px);if(base&&base.top&&base.key===planKey()&&!(hover&&canDrop(...hover)&&echoes.length))BUOYS.forEach(([bx,by],k)=>{const f=base.top[k]/LV.T;label(f>=1?'✓':Math.min(99,Math.round(f*100))+'%',(bx+.5)*K,(by+.5)*K-9*K,px,f>=1?'#9df0b8':'#cfe6ff')});if(!plan.tt)plan.tt=travel(x,y);BUOYS.forEach(([bx,by])=>drawPath(pathTo(plan.tt,bx,by),K,px,now,'160,215,255',.6*Math.exp(-plan.tt[by*N+bx]/190),2))}
 if(hover&&tt&&canDrop(...hover)&&!echoAt(...hover)&&!dragS)BUOYS.forEach(([x,y],k)=>{const d=tt[y*N+x];if(d>1e8)return;drawPath(pathTo(tt,x,y),K,px,now,LV.tune?hexRgb(PITCH[LV.tune.f[k]]):'255,255,255',.15+.8*Math.exp(-d/130),2.4);
-const e=echoes.find(e=>e.k===k&&!e.q&&e.F);if(e&&LV.drops!==2){const ok=e.F[hover[1]*N+hover[0]]>=LV.T;label(ok?'✓':'✗',(x+.5)*K,(y+.5)*K-9*K,px,ok?'#9df0b8':'#ffb3a8')}});
+const e=echoes.find(e=>e.k===k&&!e.q&&e.F);if(e&&(LV.drops!==2||plan)){const f=e.F[hover[1]*N+hover[0]]/LV.T;label(f>=1?'✓':Math.min(99,Math.round(f*100))+'%',(x+.5)*K,(y+.5)*K-9*K,px,f>=1?'#9df0b8':heat(f))}});
 if(STONE){const[x,y,r]=STONE,a=.6+.4*Math.sin(now/400),cx=(x+.5)*K,cy=(y+.5)*K;g.strokeStyle=dragBad?'rgba(255,110,95,.95)':'rgba(255,214,107,'+a+')';g.lineWidth=2.2*px;g.beginPath();g.arc(cx,cy,(r+1.4)*K,0,7);g.stroke();g.fillStyle=g.strokeStyle;for(let k=0;k<4;k++){g.save();g.translate(cx,cy);g.rotate(k*Math.PI/2);g.translate((r+3)*K,0);g.beginPath();g.moveTo(6*px,0);g.lineTo(-2*px,-5*px);g.lineTo(-2*px,5*px);g.fill();g.restore()}}}
 if(state==='done'&&why){for(const p of why.paths)drawPath(p,K,px,now,why.q?QCOL:'255,190,110',.95,3);const a=.5+.5*Math.sin(now/220);g.strokeStyle='rgba('+(why.q?QCOL:'255,190,110')+','+(.4+.6*a)+')';g.lineWidth=3*px;g.beginPath();g.arc((why.x+.5)*K,(why.y+.5)*K,(6.4+.6*a)*K,0,7);g.stroke()}}
 const hexRgb=h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16)).join(',');
@@ -487,11 +581,12 @@ const was=q?keep[5][k]:keep[3][k],trial=(v,s2)=>{buildLevel(v,s2);if(!s2)STONE=n
 let best=1.12,id='far';if(!q){const V=[];if(L.weeds)V.push(['weeds',{...L,weeds:null},st]);if(L.rocks)V.push(['rocks',{...L,rocks:null},st]);if(st)V.push(['stone',{...L,stone:null},null]);if(L.walls)V.push(['walls',{...L,walls:null},st]);if(L.lands)V.push(['lands',{...L,lands:null},st]);
 for(const[n,v,s2]of V){const r=trial(v,s2);if(r>best){best=r;id=n}}}
 buildLevel(L,st);U.set(keep[0]);P.set(keep[1]);Q.set(keep[2]);[,,,MX,ARR,MQ,STEP]=keep;
-why={x:p[0],y:p[1],q,id,paths:drops.map(([x,y])=>pathTo(travel(x,y),p[0],p[1]))};
+why={x:p[0],y:p[1],k,q,id,paths:drops.map(([x,y])=>pathTo(travel(x,y),p[0],p[1]))};
 return q?'':{far:tr('Воно задалеко: дорогою хвиля ослабла.','It is too far: the wave grew weak on the way.'),weeds:tr('Хвилю загасила ряска.','The duckweed ate the wave.'),rocks:tr('Його затулив камінь.','A rock is in the way.'),stone:tr('Його затулив ваш камінь.','Your own stone is in the way.'),walls:tr('Його закрила стіна.','A wall is in the way.'),lands:tr('Його закрив берег.','The shore is in the way.')}[id]}
 function heat(s){return s<0?'rgba(255,255,255,.6)':s>=1?'#7be0a0':s>=.85?'#ff9d4d':s>=.6?'#f2cf5b':'#8fb4d6'}
 function label(t,x,y,px,col){g.font='600 '+Math.round(14*px)+'px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=3.5*px;g.strokeStyle='rgba(8,24,32,.85)';g.strokeText(t,x,y);g.fillStyle=col||'#fff';g.fillText(t,x,y)}
-function overlay(now){const K=size/N,px=size/600;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,ov.width,ov.height);ov.style.opacity=camK<0.02?1:0;if(camK>=0.02)return;g.setTransform(1,0,0,1,ox,oy);
+function overlay(now){const K=size/N,px=Math.max(size/600,.9*ov.width/innerWidth);   // on a phone the signs stay big enough to read
+g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,ov.width,ov.height);ov.style.opacity=camK<0.02?1:0;if(camK>=0.02)return;g.setTransform(1,0,0,1,ox,oy);
 const L=LEVELS[lvI];
 if(state!=='card')BUOYS.forEach(([x,y],k)=>{if(wasLit[k])return;g.strokeStyle='rgba(255,255,255,.8)';g.lineWidth=1.8*px;g.setLineDash([4*px,4.5*px]);g.lineCap='round';g.beginPath();g.arc((x+.5)*K,(y+.5)*K,need*K,0,7);g.stroke();g.setLineDash([])});
 drawPlan(K,px,now);
@@ -500,7 +595,10 @@ if(L.tune){const t=L.tune;BUOYS.forEach(([x,y],k)=>{g.strokeStyle=PITCH[t.f[k]];
 const w=250*px,h=50*px,x0=(size-w)/2,y0=L.best[1]<40?size-60*px:10*px,ux=Math.min(42,168/t.on[t.on.length-1])*px;g.fillStyle='rgba(8,24,32,.72)';g.beginPath();g.roundRect(x0,y0,w,h,10*px);g.fill();
 g.font=Math.round(11*px)+'px system-ui,sans-serif';g.textAlign='left';g.textBaseline='middle';g.fillStyle='#a9c3ce';g.fillText(tr('треба','goal'),x0+10*px,y0+15*px);g.fillText(state==='idle'?tr('буде','will be'):tr('вийшло','was'),x0+10*px,y0+35*px);
 t.f.forEach((f,i)=>{g.fillStyle=PITCH[f];g.beginPath();g.arc(x0+66*px+t.on[i]*ux,y0+15*px,5.5*px,0,7);g.fill()});
-if(state==='idle'&&hover&&tt&&canDrop(...hover)){const at=BUOYS.map(([x,y])=>tt[y*N+x]),a0=Math.min(...at);at.forEach((a,k)=>{const u=(a-a0)/t.unit;if(a>1e8||u>t.on[t.on.length-1]+.6)return;g.strokeStyle=PITCH[t.f[k]];g.lineWidth=2.4*px;g.beginPath();g.arc(x0+66*px+u*ux,y0+35*px,4.6*px,0,7);g.stroke()})}
+if(state==='idle'&&hover&&tt&&canDrop(...hover)){const at=BUOYS.map(([x,y])=>tt[y*N+x]),a0=Math.min(...at),od=at.map((_,k)=>k).sort((a,b)=>at[a]-at[b]);
+// the row turns green when both the order and the rhythm fit; the numbers show whose turn comes when
+if(od.every((k,i)=>at[k]<1e8&&t.f[k]===t.f[i]&&Math.abs(at[k]-a0-t.on[i]*t.unit)<=t.tol)){g.strokeStyle='#7be0a0';g.lineWidth=2.5*px;g.beginPath();g.roundRect(x0,y0,w,h,10*px);g.stroke();label('✓',x0+w+13*px,y0+h/2,px*1.3,'#7be0a0')}
+if(!echoAt(...hover))od.forEach((k,i)=>{if(at[k]<1e8)label(String(i+1),(BUOYS[k][0]+.5)*K,(BUOYS[k][1]+.5)*K-9.5*K,px,PITCH[t.f[k]])});g.textAlign='left';at.forEach((a,k)=>{const u=(a-a0)/t.unit;if(a>1e8||u>t.on[t.on.length-1]+.6)return;g.strokeStyle=PITCH[t.f[k]];g.lineWidth=2.4*px;g.beginPath();g.arc(x0+66*px+u*ux,y0+35*px,4.6*px,0,7);g.stroke()})}
 const got=BUOYS.map((_,k)=>k).filter(k=>ARR[k]).sort((a,b)=>ARR[a]-ARR[b]);got.forEach(k=>{const u=(ARR[k]-ARR[got[0]])/t.unit;if(u>t.on[t.on.length-1]+0.3)return;g.fillStyle=PITCH[t.f[k]];g.beginPath();g.arc(x0+66*px+u*ux,y0+35*px,5.5*px,0,7);g.fill()});
 if(state==='done'&&lastJ)lastJ.ord.forEach((k,i)=>label(String(i+1),(BUOYS[k][0]+.5)*K,(BUOYS[k][1]+.5)*K-9.5*K,px,PITCH[t.f[k]]))}
 drawHint(K,px,now);
@@ -508,8 +606,9 @@ if(state==='idle'){
 if(lvI===0&&!tries&&!hover){const cx=(L.best[0]+.5)*K,cy=(L.best[1]+.5)*K,ph=(now/1000)%1.6/1.6;
 for(let k=0;k<2;k++){const a=(ph+k*.5)%1;g.strokeStyle='rgba(255,255,255,'+(0.85*(1-a))+')';g.lineWidth=2.2*px;g.beginPath();g.arc(cx,cy,(5+a*26)*px,0,7);g.stroke()}
 g.fillStyle='#fff';g.beginPath();g.arc(cx,cy,4*px,0,7);g.fill();label(tr('Торкніться води','Tap the water'),cx,cy+44*px,px)}
+if(lvI===2&&!tries&&!echoes.length){const cx=(L.lilies[0][0]+.5)*K,cy=(L.lilies[0][1]+.5)*K,ph=(now/1000)%1.6/1.6;for(let k=0;k<2;k++){const a=(ph+k*.5)%1;g.strokeStyle='rgba(255,214,107,'+(.95*(1-a))+')';g.lineWidth=2.4*px;g.beginPath();g.arc(cx,cy,(6+a*6)*K,0,7);g.stroke()}label(tr('Спитайте луну','Ask the echo'),cx,cy+11*K,px)}
 if(hover&&!dragS&&!echoAt(...hover)&&!onStone(...hover)){const[hx,hy]=hover,cx=(hx+.5)*K,cy=(hy+.5)*K;if(canDrop(hx,hy)){const key=hx+','+hy+','+lvI;if(key!==ttKey){ttKey=key;tt=travel(hx,hy)}
-const ph=(now/1000*40)%40;g.lineWidth=2*px;for(let k=0;k<7;k++){const lv=ph+k*40+6;if(lv>262)break;const al=0.55*Math.exp(-lv/95)*Math.min(1,lv/14);g.strokeStyle='rgba(255,255,255,'+al.toFixed(3)+')';g.stroke(contour(tt,lv,K))}
+const ph=(now/1000*40)%40;g.lineWidth=2*px;const rg=rings(tt,ph+6,K);for(let k=0;k<7;k++){const lv=ph+k*40+6;if(lv>262)break;const al=0.55*Math.exp(-lv/95)*Math.min(1,lv/14);g.strokeStyle='rgba(255,255,255,'+al.toFixed(3)+')';g.stroke(rg[k])}
 g.strokeStyle='#fff';g.lineWidth=2*px;g.beginPath();g.arc(cx,cy,5*px,0,7);g.stroke()}
 else{for(const[x,y]of BUOYS)if(Math.hypot(x-hx,y-hy)<16){g.fillStyle='rgba(240,120,110,.16)';g.strokeStyle='rgba(240,120,110,.7)';g.lineWidth=1.5*px;g.beginPath();g.arc((x+.5)*K,(y+.5)*K,16*K,0,7);g.fill();g.stroke()}
 g.strokeStyle='rgba(240,120,110,.95)';g.lineWidth=2.5*px;const r=6*px;g.beginPath();g.moveTo(cx-r,cy-r);g.lineTo(cx+r,cy+r);g.moveTo(cx+r,cy-r);g.lineTo(cx-r,cy+r);g.stroke()}}}
@@ -549,8 +648,8 @@ if(blk[(y|0)*N+(x|0)]||blk[(y1|0)*N+(x1|0)]||blk[((y+y1)/2|0)*N+((x+x1)/2|0)]||B
 if(leap){leap.t+=dt/1.1;if(leap.t>=1){ring(Math.round(leap.x+leap.dx*16),Math.round(leap.y+leap.dy*16),0.4);plop(leap.x);leap=null}}}}
 // everything that moves is gathered here once a frame and handed to water.js
 let slow=0,seen=0;
-function picture(now,dt){EL=[];const live=dt*(state==='win'?Math.min(1,tscale*1.6):1),FL=[],GL=[],night=moodOf(lvI).night;
-swim(live);skate(live);if(!night)dragon(live,now);QS.forEach(([x,y],k)=>frog3(x+.5,y+.5,state==='done'&&MQ[k]>=LV.Tq,now,k));
+function picture(now,dt){if(reQ){reQ=0;resize()}EL=[];FRG=[];WNG=[];const live=dt*(state==='win'?Math.min(1,tscale*1.6):1),FL=[],GL=[],night=moodOf(lvI).night;
+swim(live);skate(live);if(!night){dragon(live,now);if(!moodOf(lvI).rain)flutter(live,now)}QS.forEach(([x,y],k)=>frog3(x+.5,y+.5,state==='done'&&MQ[k]>=LV.Tq,now,k));
 for(const q of trains)q.t+=dt*(state==='win'?Math.min(1,tscale*2):Math.min(2,tscale));trains=trains.filter(q=>q.t<4.5);
 if(moodOf(lvI).rain&&state!=='win'){rainT-=dt;if(rainT<0){rainT=.35+Math.random()*1.1;const x=6+Math.random()*108,y=6+Math.random()*108;if(!blk[(y|0)*N+(x|0)]&&trains.length<10){trains.push({x,y,t:0,a:.05});plink(x,.012)}}}
 for(const q of specks){const i=(q.y|0)*N+(q.x|0);if(!blk[i]&&!blk[i+1]&&!blk[i-1]&&!blk[i+N]&&!blk[i-N]){q.x-=(U[i+1]-U[i-1])*9;q.y-=(U[i+N]-U[i-N])*9}q.hx+=Math.sin(now/9000+q.q*6)*dt*.25;q.hy+=Math.cos(now/11000+q.q*9)*dt*.2;q.x+=(q.hx-q.x)*.012;q.y+=(q.hy-q.y)*.012;if(blk[(q.y|0)*N+(q.x|0)]||q.x<2||q.y<2||q.x>N-2||q.y>N-2){q.hx+=(60-q.hx)*.02;q.hy+=(60-q.hy)*.02}FL.push(q.x+.5,q.y+.5,-1,q.s,q.r+Math.sin(now/5000+q.q*9)*.4,q.q,q.k,0)}
@@ -562,10 +661,12 @@ on(0,0,2.0,.46,.66,0,0,[.30,.33,.34]);on(.25,.22,1.7,.36,.52,0,0,[.10,.11,.06]);
 if(fly>.01){const t=now/1000,hs=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*43758.5453;return v-Math.floor(v)};BUOYS.forEach(([x,y],i)=>{if(!wasLit[i]||closing)return;for(let k=0;k<6;k++){const s=i*6+k,bl=fly*Math.pow(.5+.5*Math.sin(t*2.3+s*4.1),3);GL.push(x+.5+Math.sin(t*.61+s*2.1)*(4+8*hs(s,1)),y+.5+Math.cos(t*.47+s*1.3)*(4+8*hs(s,2)),2+6*hs(s,3)+Math.sin(t*.83+s)*1.1,.6,1*bl,.82*bl,.28*bl,0)}
 if(lvI===LAST&&state==='win'&&phase==='D')for(let k=0;k<3;k++){const s=i*3+k,tt=finT-hs(s,9)*3;if(tt<0)continue;const f=Math.exp(-tt/14)*Math.min(1,tt*2)*(.85+.15*Math.sin(t*9+s*3));GL.push(x+.5+Math.sin(tt*.5+s)*1.5+tt*.9,y+.5+Math.cos(tt*.4+s)*1.2-tt*.5,1.5+tt*2.6*(.7+.5*hs(s,4)),1.7,1.5*f,.8*f,.28*f,0)}})}
 const FI=[];for(const f of fish)FI.push(f.x+.5,f.y+.5,f.a,3.1*f.s,-f.ph,f.s%.1*10,0,0);
-WA.frame({now,U,part:dropAt&&state==='win'?[dropAt[0]+.5,dropAt[1]+.5,ease(camK)]:[0,0,0],wave:waveH(),cam:camera(),fin,tilt:Math.min(1,ease(camK)*1.5),drop:[dropAt?dropAt[0]+.5:0,dropAt?dropAt[1]+.5:0,dropT,dropOn],trains,skaters,fish:FI,ell:EL,flat:FL,glow:GL,lil:BUOYS.map(([x,y],k)=>({x:x+.5,y:y+.5,show:BUOYS[k].show||0,lit:wasLit[k]&&!closing?Math.min(1,(now-wasLit[k])/500):0}))});
+const pic={now,U,part:dropAt&&state==='win'?[dropAt[0]+.5,dropAt[1]+.5,ease(camK)]:[0,0,0],wave:waveH(),cam:camera(),fin,tilt:Math.min(1,ease(camK)*1.5),drop:[dropAt?dropAt[0]+.5:0,dropAt?dropAt[1]+.5:0,dropT,dropOn],trains,skaters,fish:FI,ell:EL,frogs:FRG,wings:WNG,flat:FL,glow:GL,lil:BUOYS.map(([x,y],k)=>({x:x+.5,y:y+.5,show:BUOYS[k].show||0,lit:wasLit[k]&&!closing?Math.min(1,(now-wasLit[k])/500):0}))};const si=standIn(now);if(WA.tier<0||si){const q=(si?si.c:glc).width/ov.width;pic.unit=size/N*q;pic.x0=ox*q;pic.y0=oy*q;pic.frogs3=[];for(let k=0;k<FRG.length;k+=8)pic.frogs3.push(FRG.slice(k,k+8));pic.fish=[];for(let k=0;k<FI.length;k+=8)pic.fish.push(FI.slice(k,k+8))}LASTP=pic;if(si)si.w.frame(pic);WA.frame(si?{...pic,fish:FI}:pic);
 // a slow machine gets fewer pixels, never fewer frames
-if(document.hidden){seen=0;slow=0}else{seen++;slow+=dt;if(seen>=90||slow>=2.5&&seen>=20){const m=slow/seen;if(m>.024&&qual>.4){qual=Math.max(.4,qual*(m>.045?.7:.85));resize()}seen=0;slow=0}}}
-function frame(now){const dt=Math.max(0,Math.min(0.1,(now-last)/1000));last=now;   // a slow phone draws fewer frames, but its water keeps the same pace down to ten a second
+if(document.hidden){seen=0;slow=0}else{seen++;slow+=dt;if(seen>=90||slow>=2.5&&seen>=20){const m=slow/seen;if(m>.024&&!WB&&WA.tier>=0&&WA.ready()&&now>calm&&(WA.bench(LASTP,2)>m*550||(calm=now+15000,false))){if(m>.055&&WA.tier>0)grade(WA.tier-1);else if(m>.024&&qual>(WA.tier>0?.6:.45)){qual=Math.max(.45,qual*(m>.045?.7:.85));reQ=1}else if(m>.024&&WA.tier>0)grade(WA.tier-1);else if(m>.09&&WA.tier===0){store.set('pleso-max','-1|'+(Date.now()-12096e5+864e5));grade(-1)}}seen=0;slow=0}}}
+let was='',calm=0; // calm: pictures come rarely, but not because drawing is slow (a battery saver, a covered window): leave the quality alone for a while
+function frame(now){if(now-last<10.4&&now>=last){requestAnimationFrame(frame);return} // sixty pictures a second are enough for water; a faster screen would only heat the machine
+const dt=Math.max(0,Math.min(0.1,(now-last)/1000));last=now;   // a slow phone draws fewer frames, but its water keeps the same pace down to ten a second
 camK+=Math.sign(camGoal-camK)*Math.min(Math.abs(camGoal-camK),dt/camDur);
 foc+=Math.sign(focGoal-foc)*Math.min(Math.abs(focGoal-foc),dt/(focGoal?1.1:2.2));fly+=(flyGoal-fly)*Math.min(1,dt*0.7);
 fin+=Math.sign(finGoal-fin)*Math.min(Math.abs(finGoal-fin),dt/(finGoal?1.6:0.6));
@@ -583,7 +684,8 @@ const wk=lastRes.indexOf(Math.min(...lastRes)),because=explain(wk,0);
 say((BUOYS.length>1?tr('Розкрилося '+lit+' з '+BUOYS.length+'. Позначене латаття отримало ','Opened '+lit+' of '+BUOYS.length+'. The marked lily got '):tr('Латаття отримало ','The lily got '))+low+tr('% хвилі. ','% of the wave it needs. ')+because+(low>=85?tr(' Майже!',' Almost!'):''))}}
 else if(state==='done'&&STEP<STEPS*3){simTick();simTick()}
 if(state==='run'&&STEP>430&&tscale===1)tscale=2;if(state==='idle'){if(solStep())echoStep(dt)}if(splash)splash.t+=dt*2;around(dt);
-if(WA)picture(now,dt);
+tend(dt);picture(now,dt);
+if(state!==was){was=state;if(state==='done')subText()}
 overlay(now);requestAnimationFrame(frame)}
 function cell(e){const od=ov.width/innerWidth;return[Math.floor((e.clientX*od-ox)/size*N),Math.floor((e.clientY*od-oy)/size*N)]}
 const onStone=(x,y)=>!!STONE&&state==='idle'&&Math.hypot(x-STONE[0],y-STONE[1])<STONE[2]+2;
@@ -595,8 +697,9 @@ addEventListener('pointerdown',()=>au());stage.addEventListener('pointerdown',e=
 stage.addEventListener('pointerleave',()=>{hover=null;isDown=false});stage.addEventListener('pointercancel',()=>{if(dragS)dropStone();hover=null;isDown=false});
 function skipRep(){if(state!=='win'||(phase!=='C0'&&phase!=='C'))return;if(phase==='C0'){simReset();dropAll()}while(!MX.every(v=>v>=T)&&STEP<STEPS)simTick();const tn=performance.now();BUOYS.forEach((_,k)=>{if(MX[k]>=T&&!wasLit[k]){wasLit[k]=tn;litOrder.push(k)}}); // open them quietly: no chord of every chime at once
 phase='D';finT=0;finGoal=1;flyGoal=1;dropOn=0;focGoal=0;tscale=0.12;dusk();$('rep').classList.remove('on')}
-stage.addEventListener('pointerup',e=>{if(!isDown)return;isDown=false;if(dragS){dropStone();idleText();if(hintLv>=2)showHint();return}if(state==='win'){skipRep();return}if(state==='run'){tscale=4;return}if(state==='done'){reset();if(e.pointerType!=='mouse')hover=null;return}if(state!=='idle'||camK>0.01)return;const[x,y]=snap(...cell(e));if(e.pointerType!=='mouse')hover=null;const b=echoAt(x,y);if(b){if(LV.tune)note(LV.tune.f[b.k]);else echoGo(b);return}
+stage.addEventListener('pointerup',e=>{if(!isDown)return;isDown=false;if(dragS){dropStone();idleText();if(hintLv>=2)showHint();return}if(state==='win'){skipRep();return}if(state==='run'){tscale=4;return}if(state==='done'){reset();if(e.pointerType!=='mouse')hover=null;return}if(state!=='idle'||camK>0.01)return;let[x,y]=snap(...cell(e));if(e.pointerType!=='mouse')hover=null;const b=echoAt(x,y);if(b){if(LV.tune)note(LV.tune.f[b.k]);else echoGo(b);return}
 if(plan&&Math.hypot(plan[0][0]-x,plan[0][1]-y)<7){plan=null;idleText();return}
+if(e.pointerType!=='mouse')[x,y]=toBright(x,y);
 if(x<1||y<1||x>=N-1||y>=N-1||blk[y*N+x]){say(tr('Сюди кинути не можна. Киньте краплю у воду.','Not here. Place the drop on open water.'));return}
 if(!canDrop(x,y)){say(tr('Занадто близько до латаття або жабки. Киньте краплю трохи далі.','Too close to a lily or a frog. Place the drop a little farther away.'));return}
 if(LV.drops===2){if(!plan){plan=[[x,y]];idleText();if(hintLv>=2)showHint();return}plan.push([x,y]);startFall(...plan[0]);return}startFall(x,y)});
