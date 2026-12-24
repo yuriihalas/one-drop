@@ -69,7 +69,7 @@ kbd{font:inherit;font-size:12px;border:1px solid currentColor;opacity:.55;border
 <div id="top"><b id="lvname"></b><button id="lang"></button><button id="ponds"></button><button id="snd"></button></div>
 <div id="bar"><div id="tell"><div id="msg"></div><div id="sub"></div></div><button id="listen"></button><button id="hint"></button><button id="again"></button><button id="next" class="go"></button></div>
 <div id="menu"><div><div id="mtop"><b id="mname"></b><button id="mclose"></button></div><div id="mbody"></div></div></div>
-<script src="water.js?v=2413E"></script>
+<script src="water.js?v=2413F"></script>
 <script>
 //CORE>
 const N=120,STEPS=760,DAMP=0.9982,RB=10,DISP=0.07;
@@ -397,9 +397,10 @@ size=Math.round(css*od);ox=Math.round((w-css)/2*od);oy=Math.round((top+(h-top-bo
 // a picture takes and, where there is strength to spare, builds a richer pond in the background and swaps it in between two throws. If a grade
 // ever freezes or loses the browser, the note left in `pleso-try` is still there on the next visit, and that grade is not tried again for two weeks.
 let WB=null,smooth=true,topTier=2,okT=0,benched=false,LASTP=null,lostN=0;const gfxMode=store.get('pleso-gfx-mode')||'auto';
-(function(){let name='';try{const c=document.createElement('canvas'),x=c.getContext('webgl2',{failIfMajorPerformanceCaveat:true});if(!x){name='software';throw 0} // no graphics card: say so at once, do not spend a second and a half starting an imitation of one
+(function(){let name='';const sw=+store.get('pleso-soft')||0;try{if(Date.now()-sw<864e5){name='software';throw 0} // found out within the last day: asking again would freeze the page for a second and a half
+const c=document.createElement('canvas'),x=c.getContext('webgl2',{failIfMajorPerformanceCaveat:true});if(!x){name='software';throw 0} // no graphics card: say so at once, do not spend a second and a half starting an imitation of one
 const e=x.getExtension('WEBGL_debug_renderer_info');name=String(x.getParameter(e?e.UNMASKED_RENDERER_WEBGL:x.RENDERER));const l=x.getExtension('WEBGL_lose_context');if(l)l.loseContext()}catch(e){}
-const soft=/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);smooth=!soft&&!/intel|mali|powervr|adreno.{0,8} [2-5]\d\d/i.test(name);if(soft)topTier=-1;else if(Math.min(screen.width,screen.height)<700||matchMedia('(pointer:coarse)').matches)topTier=1;
+const soft=/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);smooth=!soft&&!/intel|mali|powervr|adreno.{0,8} [2-5]\d\d/i.test(name);if(soft){topTier=-1;if(Date.now()-sw>=864e5)store.set('pleso-soft',Date.now())}else if(Math.min(screen.width,screen.height)<700||matchMedia('(pointer:coarse)').matches)topTier=1;
 const was=store.get('pleso-try');if(was){store.set('pleso-max',(+was-1)+'|'+Date.now());store.set('pleso-gfx',Math.max(0,+was-1));store.set('pleso-try','')}
 const m=(store.get('pleso-max')||'').split('|');if(m[1]&&Date.now()-m[1]<12096e5)topTier=Math.min(topTier,+m[0])})();
 let born=0; // when the pond being built was ordered
@@ -543,18 +544,28 @@ let common=null,dead=0;
 function meet(){if(echoes.length<2&&!planKey()||LV.drops===2&&!planKey()||!echoes.length||echoes.some(e=>e.run||!e.F))return null;const key=planKey()+'|'+echoes.map(e=>e.k+','+e.q).join(' ');if(common&&common.key===key)return common;
 const F=new Float32Array(N*N);let n=0;for(const[m,sure,few]of[[1.03,1,250],[1.03,0,60],[1,0,24]]){n=0;for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x;let v=canDrop(x,y)&&!(STONE&&Math.hypot(x-STONE[0],y-STONE[1])<STONE[2]+2)&&!(plan&&Math.hypot(plan[0][0]-x,plan[0][1]-y)<7)?9:0;
 for(const e of echoes){if(!v)break;const l=echoLimit(e);const f=(sure?e.S:e.F)[i];v=Math.min(v,e.q?l/m/Math.max(1e-9,f):f/l/m)}F[i]=v;if(v>=1)n++}if(n>few)break}
+if(n>60){const G=F.slice();crumbs(G,1,14,0);const left=G.reduce((q,v)=>q+(v>=1),0);if(left>40){F.set(G);n=left}} // no crumbs beside the good water: nobody can aim at them
 if(n<=24)n=0;   // a few crumbs by the shore are no place to aim at
 const c=document.createElement('canvas');c.width=c.height=N;const cx=c.getContext('2d'),im=cx.createImageData(N,N);for(let i=0;i<N*N;i++)if(F[i]>=1){im.data[i*4]=255;im.data[i*4+1]=238;im.data[i*4+2]=170;im.data[i*4+3]=92}cx.putImageData(im,0,0);
 common={key,F,n,img:c,path:null,age:0};const left=BUOYS.length+QS.length-echoes.length;
 if(hintLv<2&&state==='idle')say(!n?(STONE?tr('Спільної води немає. Пересуньте камінь так, щоб він затулив жабку: червона луна відступить.','There is no common water. Move the stone so that it shields the frog: the red echo will draw back.'):plan?tr('З такою першою краплею спільної води немає. Торкніться її, щоб прибрати, і поставте інакше.','With this first drop there is no common water. Tap it to take it back, and place it elsewhere.'):tr('Тут зони не перетинаються.','The zones do not overlap here.'))+(++dead>=3&&hintLv<2?tr(' Якщо важко, двічі натисніть «Підказка»: гра покаже місце.',' If it is hard, press “Hint” twice: the game will show the place.'):''):
 left?tr('Світла вода підходить усім, кого ви спитали. Лишилося спитати: ','The bright water suits everyone you have asked. Still to ask: ')+left+'.':plan?tr('Світла вода: звідси друга крапля разом із першою розкриє все. Киньте її туди.','The bright water: from there the second drop, together with the first, opens everything. Drop it there.'):tr('Світла вода підходить усім. Киньте краплю туди.','The bright water suits them all. Place the drop there.'));return common}
 function echoLimit(e){return e.q?LV.Tq:LV.T*(LV.drops===2&&!planKey()?.5:1)}
+// what the eye gets of an echo: the same numbers with the edge drawn smoothly, and without specks of water too small to aim at.
+// The rules, the hint and the zone where all echoes meet go on reading the exact numbers; a frog's danger zone never loses a speck
+// puts out islands smaller than `isle` cells and fills holes smaller than `hole`
+function crumbs(D,lim,isle,hole){const seen=new Uint8Array(N*N),st=[];for(let i=0;i<N*N;i++){if(seen[i]||D[i]>1e8)continue;const on=D[i]>=lim,part=[i];seen[i]=1;st.push(i);while(st.length){const j=st.pop(),x=j%N;for(const k of[x?j-1:-1,x<N-1?j+1:-1,j-N,j+N])if(k>=0&&k<N*N&&!seen[k]&&D[k]<1e8&&D[k]>=lim===on){seen[k]=1;part.push(k);st.push(k)}}
+if(part.length<(on?isle:hole))for(const k of part)D[k]=on?lim*.98:lim*1.02}}
+function plainly(F,lim,frog){let D=Float64Array.from(F);for(let r=0;r<2;r++)for(const s of[1,N]){const o=D.slice();for(let i=N;i<N*N-N;i++){if(o[i]>1e8)continue;const a=o[i-s]>1e8?o[i]:o[i-s],b=o[i+s]>1e8?o[i]:o[i+s];D[i]=(a+2*o[i]+b)/4}}
+if(frog)for(let i=0;i<N*N;i++)if(D[i]<1e8&&F[i]>=lim&&D[i]<lim)D[i]=lim;
+crumbs(D,lim,frog?0:26,18);return D}
 function echoDone(e){const M=e.m2||e.run.m,F=e.F=new Float64Array(N*N),S=e.S=new Float64Array(N*N),W=new Float32Array(N*N),c=document.createElement('canvas');c.width=c.height=N;const cx=c.getContext('2d'),im=cx.createImageData(N,N),lim=echoLimit(e),col=(e.q?QCOL:ECOL[e.k%6]).split(',');
 // S is the careful reading: every third cell also listens to its neighbours, and the less lucky of them counts
 if(!e.m2)for(let y=3;y<N-1;y+=3)for(let x=3;x<N-1;x+=3){const i=y*N+x,q=[i-3,i+3,i-3*N,i+3*N].filter(j=>M[j]>0).map(j=>M[j]);W[i]=.45*M[i]+.55*(e.q?Math.max(M[i],...q):Math.min(M[i],...q))}
 for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x,X=Math.min(N-6,Math.max(3,x)),Y=Math.min(N-6,Math.max(3,y)),a=Math.floor(X/3)*3,b=Math.floor(Y/3)*3,u=(X-a)/3,v=(Y-b)/3;
-const f=e.m2?M[i]:(M[b*N+a]*(1-u)+M[b*N+a+3]*u)*(1-v)+(M[(b+3)*N+a]*(1-u)+M[(b+3)*N+a+3]*u)*v;F[i]=blk[i]?1e9:f;S[i]=e.m2?f:(W[b*N+a]*(1-u)+W[b*N+a+3]*u)*(1-v)+(W[(b+3)*N+a]*(1-u)+W[(b+3)*N+a+3]*u)*v;if(!blk[i]&&f>=lim){im.data[i*4]=col[0];im.data[i*4+1]=col[1];im.data[i*4+2]=col[2];im.data[i*4+3]=e.q&&(x+y)%6<3?105:52}}
-cx.putImageData(im,0,0);e.img=c;e.run=null;e.age=0;(e.memo=e.memo||{})[e.pk||'']={img:c,F,S}}
+const f=e.m2?M[i]:(M[b*N+a]*(1-u)+M[b*N+a+3]*u)*(1-v)+(M[(b+3)*N+a]*(1-u)+M[(b+3)*N+a+3]*u)*v;F[i]=blk[i]?1e9:f;S[i]=e.m2?f:(W[b*N+a]*(1-u)+W[b*N+a+3]*u)*(1-v)+(W[(b+3)*N+a]*(1-u)+W[(b+3)*N+a+3]*u)*v;}
+const D=e.D=plainly(F,lim,e.q);for(let i=0;i<N*N;i++)if(!blk[i]&&D[i]>=lim){im.data[i*4]=col[0];im.data[i*4+1]=col[1];im.data[i*4+2]=col[2];im.data[i*4+3]=e.q&&(i%N+(i/N|0))%6<3?105:52}
+cx.putImageData(im,0,0);e.img=c;e.run=null;e.age=0;(e.memo=e.memo||{})[e.pk||'']={img:c,F,S,D}}
 // the echo is computed a slice per frame, so the ring that runs out of the lily is the calculation itself
 // It is worked out on a second thread by the very same lines of code, so the picture never waits for it; without threads, a slice per frame does.
 const FAR=(()=>{try{const src=document.currentScript.textContent,core=src.slice(src.indexOf('//CORE'+'>'),src.indexOf('//<'+'CORE'));
@@ -564,7 +575,7 @@ onmessage=({data:d})=>{if(d.key!==key){key=d.key;q=[];buildLevel(d.L,d.stone)}q=
 const u=URL.createObjectURL(new Blob([core+'\n('+work+')()'],{type:'text/javascript'})),w=new Worker(u),runs=new Map();let id=0,alive=true;
 w.onmessage=({data:d})=>{const e=runs.get(d.id);if(!e)return;e.n=d.n;if(d.r){e.r=d.r;runs.delete(d.id)}};w.onerror=e=>{e.preventDefault();alive=false;for(const x of runs.values()){x.job=0;x.n=0}runs.clear()};
 return{ok:()=>alive,ask(e,job){if(e.job)return;const used=new Set(echoes.map(x=>x.run).concat(sol?sol.jobs.map(x=>x.e):[]));for(const[k,x]of runs)if(!used.has(x))runs.delete(k);e.job=++id;runs.set(id,e);const L=LEVELS[lvI];w.postMessage({key:lvI+'|'+STONE,L,stone:STONE,live:[...runs.keys()],job:{id,x:e.x,y:e.y,from:14,every:1,step:3,...job}})}}}catch(e){return{ok:()=>false}}})();
-function echoStep(dt){const pk=planKey();for(const e of echoes)if((e.pk||'')!==pk){e.pk=pk;common=null;e.path=null;const o=e.memo&&e.memo[pk];if(o){e.img=o.img;e.F=o.F;e.S=o.S;e.run=null}else{e.run=echoNew(e.x,e.y);e.img=null;e.F=null;e.m2=pk?new Float32Array(N*N):null}}
+function echoStep(dt){const pk=planKey();for(const e of echoes)if((e.pk||'')!==pk){e.pk=pk;common=null;e.path=null;const o=e.memo&&e.memo[pk];if(o){e.img=o.img;e.F=o.F;e.S=o.S;e.D=o.D;e.run=null}else{e.run=echoNew(e.x,e.y);e.img=null;e.F=null;e.m2=pk?new Float32Array(N*N):null}}
 const ready=!pk||planBase().top;if(state==='idle')meet();if(common)common.age+=dt;
 for(const e of echoes){e.age+=dt;if(!e.run||!ready)continue;const bk=pk&&base.b[e.q?BUOYS.length+e.k:e.k],m2=e.m2;if(FAR.ok()){FAR.ask(e.run,bk?{b:bk,step:1,every:2}:{});if(e.run.r){if(bk)m2.set(e.run.r);else e.run.m=e.run.r;echoDone(e);return}continue}
 const t0=performance.now(),lim=14;for(;e.run.n<STEPS&&performance.now()-t0<lim;){const n=e.run.n;echoTick(e.run);if(n>13&&(!bk||n&1))echoRead(e.run,bk?1:3,bk?(i,v)=>{const w=Math.abs(v+bk[n]);if(w>m2[i])m2[i]=w}:undefined)}if(e.run.n>=STEPS)echoDone(e);return}
@@ -576,7 +587,7 @@ const a=p[p.length-1],b=p[Math.max(0,p.length-4)],th=Math.atan2(a[1]-b[1],a[0]-b
 // the places along a path where something happens to the wave: weeds damp it, a shoal lifts it, a pit hurries it, a wall's gap spreads it
 function drawPlan(K,px,now){
 if(hintLv<2)for(const e of echoes){const col=e.q?QCOL:ECOL[e.k%6];if(e.run){g.lineWidth=2.4*px;g.strokeStyle='rgba('+col+',.85)';g.stroke(contour(e.tt,4+e.run.n/STEPS*190,K));continue}
-const al=Math.min(1,e.age/.5)*(state==='idle'?1:state==='done'?.6:state==='win'?0:.3),cm=state==='idle'&&common&&common.n?1-(echoes.length<BUOYS.length+QS.length?.6:.82)*Math.min(1,common.age/.6):1;g.save();g.globalAlpha=al*cm;g.imageSmoothingEnabled=true;g.drawImage(e.img,0,0,size,size);if(!e.path||e.K!==K){e.K=K;e.path=contour(e.F,echoLimit(e),K);e.rings=[];if(LV.drops===2&&!e.q&&!planKey())for(let k=1;k<9;k++)e.rings.push(contour(e.tt,k*24,K))}
+const al=Math.min(1,e.age/.5)*(state==='idle'?1:state==='done'?.6:state==='win'?0:.3),cm=state==='idle'&&common&&common.n?1-(echoes.length<BUOYS.length+QS.length?.6:.82)*Math.min(1,common.age/.6):1;g.save();g.globalAlpha=al*cm;g.imageSmoothingEnabled=true;g.drawImage(e.img,0,0,size,size);if(!e.path||e.K!==K){e.K=K;e.path=contour(e.D,echoLimit(e),K);e.rings=[];if(LV.drops===2&&!e.q&&!planKey())for(let k=1;k<9;k++)e.rings.push(contour(e.tt,k*24,K))}
 g.lineWidth=2*px;g.strokeStyle='rgba('+col+',.95)';g.setLineDash(e.q?[5*px,4*px]:[]);g.stroke(e.path);g.setLineDash([]);g.lineWidth=1.2*px;g.strokeStyle='rgba('+col+',.5)';for(const r of e.rings)g.stroke(r);
 g.globalAlpha=al;g.lineWidth=2.6*px;g.strokeStyle='rgba('+col+',.95)';g.beginPath();g.arc((e.x+.5)*K,(e.y+.5)*K,6.8*K,0,7);g.stroke();g.restore()}
 if(state==='idle'&&hintLv<2&&common&&common.n){const a=Math.min(1,common.age/.6),b=.5+.5*Math.sin(now/420);if(!common.path||common.K!==K){common.K=K;common.path=contour(common.F,1,K)}
