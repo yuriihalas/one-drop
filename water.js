@@ -11,6 +11,7 @@
 //
 // Three grades of the same pond, so that it runs on any computer: tier 0 is light, 1 is middle, 2 is everything. index.html starts light,
 // measures, and builds a richer pond in the background only if this machine has the strength for it (see "how strong is this computer").
+const SKIN=[]; // the frog's skin, coarse and fine
 function Water(canvas,tier=2,smooth=true){
 const gl=canvas.getContext('webgl2',{antialias:smooth,alpha:false,powerPreference:'high-performance'});if(!gl)return null;
 const FL=gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_buffer_half_float');gl.getExtension('OES_texture_float_linear');if(!FL)return null;
@@ -218,8 +219,19 @@ float lo=1.,z=float(textureSize(uCau,int(lo)).x);vec2 u=p*z-.5,i=floor(u),f=u-i,
 return g0.y*(g0.x*textureLod(uCau,a,lo).rgb+g1.x*textureLod(uCau,vec2(b.x,a.y),lo).rgb)+g1.y*(g0.x*textureLod(uCau,vec2(a.x,b.y),lo).rgb+g1.x*textureLod(uCau,b,lo).rgb);
 #endif
 }
+#if TIER>0
+// a pond skater stands in six dimples, and each bends the light away: six round spots on the bed, thin bright rims about them, hardly any insect between
+uniform vec4 uStr[6];
+float feet(vec2 q,float dn){float l=1.,b=.26+.012*dn,z=1./(.09+.006*dn);for(int i=0;i<6;i++){vec2 e=q-uStr[i].xy;if(uStr[i].w<=0.||dot(e,e)>6.)continue;float a=uStr[i].z;e=mat2(cos(a),-sin(a),sin(a),cos(a))*e;e.y=abs(e.y);
+for(int k=0;k<3;k++){float d=length(e-vec2(1.25-1.25*float(k),.95+.35*float(k==1))*.62)-b;l*=1.-.7*smoothstep(.5,-.5,d*z*.5)+.22*exp(-(d*z-1.6)*(d*z-1.6)*1.5);}
+l*=1.-.35*exp(-e.y*e.y*60.)*smoothstep(1.,.7,abs(e.x));}return l;}
+#endif
 vec3 bedLit(vec2 q,float dn,vec3 L2){vec2 b=(q+4.)/128.;vec3 al=pow(textureGrad(uBed,b,gX/128.,gY/128.).rgb,vec3(2.2));vec4 nr=textureGrad(uBedN,b,gX/128.,gY/128.);vec3 n=normalize(nr.xyz*2.-1.);
-vec3 ca=softCau(clamp(q/N,0.,1.))*4.;ca/=1.+max(ca-1.8,0.)*.16;float fl=pow(1.-uL.z,5.);return al*(uSC*ca*max(dot(n,L2),0.)*(uL.z/L2.z)*1.35*(1.-fl)*exp(-uKa*dn/L2.z)+uAmb*nr.a*exp(-uKa*dn*1.2));}
+vec3 ca=softCau(clamp(q/N,0.,1.))*4.;ca/=1.+max(ca-1.8,0.)*.16;
+#if TIER>0
+ca*=feet(q+L2.xy/L2.z*dn,dn);
+#endif
+float fl=pow(1.-uL.z,5.);return al*(uSC*ca*max(dot(n,L2),0.)*(uL.z/L2.z)*1.35*(1.-fl)*exp(-uKa*dn/L2.z)+uAmb*nr.a*exp(-uKa*dn*1.2));}
 void main(){vec2 nd=gl_FragCoord.xy/uRes*2.-1.;vec3 ro=uCP,rd=normalize(uFw+uRt*(nd.x-uPj.z)/uPj.x+uUp*(nd.y-uPj.w)/uPj.y);vec3 col;float tHit=2900.;vec2 g0=(ro-rd*ro.z/min(rd.z,-2e-3)).xy;gX=dFdx(g0);gY=dFdy(g0);
 #ifdef DROP
 if(rd.z>-1e-3)col=sky(rd);
@@ -419,7 +431,7 @@ void main(){vec2 q=vec2(float(gl_VertexID&1),float(gl_VertexID>>1))*2.-1.;vU=q;v
 const GLOWF=COM+`in vec2 vU;in vec3 vC;out vec4 o;void main(){float r=dot(vU,vU);if(r>1.)discard;o=vec4(vC*(exp(-r*30.)*1.6+exp(-r*5.)*.35*(1.-r)),0.);}`;
 
 // ---------------------------------------------------------------- plumbing
-let bad=0;
+let bad=0,unsure=[];
 const KHR=gl.getExtension('KHR_parallel_shader_compile'),jobs=[];
 const sh=(t,src)=>{const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);return s};
 // a program is only ordered here; the driver builds it on its own threads while the page stays alive, and `done` picks it up
@@ -435,7 +447,9 @@ function use(P){done(P);gl.useProgram(P.p);for(const o of P.u){if(o.unit!=null){
 if(o.t===gl.FLOAT)gl.uniform1fv(o.l,v.length?v:[v]);else if(o.t===gl.INT)gl.uniform1i(o.l,v);else if(o.t===gl.FLOAT_VEC2)gl.uniform2fv(o.l,v);else if(o.t===gl.FLOAT_VEC3)gl.uniform3fv(o.l,v);else gl.uniform4fv(o.l,v)}}
 function tex(w,h,f,min,mag,levels){const t=gl.createTexture();trash.push(()=>gl.deleteTexture(t));gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,levels||1,f,w,h);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,min||gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,mag||gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t}
 function fbo(cols,depth){const f=gl.createFramebuffer();trash.push(()=>gl.deleteFramebuffer(f));gl.bindFramebuffer(gl.FRAMEBUFFER,f);cols.forEach((c,i)=>gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0+i,gl.TEXTURE_2D,c,0));if(depth)gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,depth,0);
-if(cols.length)gl.drawBuffers(cols.map((_,i)=>gl.COLOR_ATTACHMENT0+i));else{gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE)}if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE){bad++;console.error('framebuffer '+cols.length)}return f}
+if(cols.length)gl.drawBuffers(cols.map((_,i)=>gl.COLOR_ATTACHMENT0+i));else{gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE)}if(unsure)unsure.push(f);return f}
+// asking whether a target is good makes the page wait for the graphics card, so it is asked once the shaders are built and the card is idle
+function sound(){for(const f of unsure){gl.bindFramebuffer(gl.FRAMEBUFFER,f);if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE&&!gl.isContextLost()){bad++;console.error('framebuffer')}}unsure=null}
 const blank=tex(1,1,gl.RGBA8);
 // a shadow sampler accepts only a depth texture that compares, or the whole draw is dropped: this one stands in while the shadow map itself is written
 const dim=()=>{gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL)};
@@ -463,22 +477,26 @@ const d=tex(z,z,gl.DEPTH_COMPONENT24,gl.NEAREST,gl.NEAREST),f=fbo([TX.uLawn],d),
 G.uTile=[0,.93,0,0];use(tp);gl.bindVertexArray(empty);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,8,15000*4);gl.bindTexture(gl.TEXTURE_2D,TX.uLawn);gl.generateMipmap(gl.TEXTURE_2D);gl.deleteTexture(d);gl.deleteFramebuffer(f)}
 // a sitting water frog as one skin: limbs, trunk and head are tapering capsules melted together, and the skin is drawn where their sum is zero
 function frogMesh(){const H=small?.1:.08,o=[-2.0,-2.55,-.12],n=[Math.ceil(3.95/H),Math.ceil(5.1/H),Math.ceil(1.75/H)],mn=(a,b,k)=>{const h=Math.max(k-Math.abs(a-b),0)/k;return Math.min(a,b)-h*h*k*.25};
-const cap=(x,y,z,a,b,ra,rb)=>{const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy+(z-a[2])*dz)/(dx*dx+dy*dy+dz*dz)));return Math.hypot(x-a[0]-dx*t,y-a[1]-dy*t,z-a[2]-dz*t)-ra-(rb-ra)*t};
+const cap=(x,y,z,a,b,ra,rb)=>{const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy+(z-a[2])*dz)/(dx*dx+dy*dy+dz*dz)));const X=x-a[0]-dx*t,Y=y-a[1]-dy*t,Z=z-a[2]-dz*t;return Math.sqrt(X*X+Y*Y+Z*Z)-ra-(rb-ra)*t};
 const toes=[[.42,1.62],[.60,1.86],[.48,2.14],[.16,2.34]],fing=[[1.46,.78],[1.54,1.04],[1.38,1.30]];
 const f=(x,y,z)=>{y=Math.abs(y);const q=(z-.58)*1.22+.58,by=y*.98;let d=cap(x,by,q,[-1.4,0,.42],[-.35,0,.66],.36,.76);d=mn(d,cap(x,by,q,[-.35,0,.66],[.85,0,.64],.76,.60),.2);d=mn(d,cap(x,by,q,[.85,0,.64],[1.52,0,.50],.60,.27),.25);
-d=mn(d,Math.hypot(x-1.0,(y-.52)*1.05,z-1.05)-.25,.12);if(y>.2){let l=cap(x,y,z,[-1.15,.38,.42],[.12,1.24,.44],.30,.24);l=mn(l,cap(x,y,z,[.14,1.34,.36],[-1.18,1.26,.24],.19,.12),.05);d=mn(d,l,.10);
+d=mn(d,Math.sqrt((x-1)*(x-1)+(y-.52)*(y-.52)*1.1025+(z-1.05)*(z-1.05))-.25,.12);if(y>.2){let l=cap(x,y,z,[-1.15,.38,.42],[.12,1.24,.44],.30,.24);l=mn(l,cap(x,y,z,[.14,1.34,.36],[-1.18,1.26,.24],.19,.12),.05);d=mn(d,l,.10);
 d=mn(d,cap(x,y,z,[-1.2,1.28,.15],[-.2,1.80,.09],.12,.10),.07);for(const t of toes)d=mn(d,cap(x,y,z,[-.22,1.80,.08],[t[0],t[1],.05],.085,.06),.05);
 let a=cap(x,y,z,[.62,.58,.48],[.52,1.12,.34],.21,.15);a=mn(a,cap(x,y,z,[.52,1.12,.32],[1.08,1.04,.10],.14,.10),.07);d=mn(d,a,.12);for(const t of fing)d=mn(d,cap(x,y,z,[1.08,1.04,.08],[t[0],t[1],.05],.08,.055),.05)}return d};
-const [X,Y,Z]=n,S=new Float32Array(X*Y*Z),id=(i,j,k)=>(k*Y+j)*X+i;for(let k=0;k<Z;k++)for(let j=0;j<Y;j++)for(let i=0;i<X;i++)S[id(i,j,k)]=f(o[0]+i*H,o[1]+j*H,o[2]+k*H);
+const [X,Y,Z]=n,S=new Float32Array(X*Y*Z),id=(i,j,k)=>(k*Y+j)*X+i;
+// blocks of 4x4x4 nodes that lie well inside or well outside take one reading; only those near the skin are worked out in full
+for(let c=0;c<Z;c+=4)for(let b=0;b<Y;b+=4)for(let a=0;a<X;a+=4){const m=f(o[0]+(a+1.5)*H,o[1]+(b+1.5)*H,o[2]+(c+1.5)*H),far=Math.abs(m)>5*H;for(let k=c;k<Math.min(Z,c+4);k++)for(let j=b;j<Math.min(Y,b+4);j++)for(let i=a;i<Math.min(X,a+4);i++)S[id(i,j,k)]=far?m:f(o[0]+i*H,o[1]+j*H,o[2]+k*H)}
 const V=[],ix=new Int32Array(X*Y*Z).fill(-1),T=[];for(let k=0;k<Z-1;k++)for(let j=0;j<Y-1;j++)for(let i=0;i<X-1;i++){let c=0,x=0,y=0,z=0,neg=0;const v=[];for(let q=0;q<8;q++){v[q]=S[id(i+(q&1),j+(q>>1&1),k+(q>>2))];if(v[q]<0)neg++}if(!neg||neg===8)continue;
 for(const[a,b]of[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]]){if(v[a]<0===v[b]<0)continue;const t=v[a]/(v[a]-v[b]);x+=(a&1)+((b&1)-(a&1))*t;y+=(a>>1&1)+((b>>1&1)-(a>>1&1))*t;z+=(a>>2)+((b>>2)-(a>>2))*t;c++}
 const px=o[0]+(i+x/c)*H,py=o[1]+(j+y/c)*H,pz=o[2]+(k+z/c)*H,e=.03,g=[f(px+e,py,pz)-f(px-e,py,pz),f(px,py+e,pz)-f(px,py-e,pz),f(px,py,pz+e)-f(px,py,pz-e)],l=Math.hypot(...g)||1;ix[id(i,j,k)]=V.length/6;V.push(px,py,pz,g[0]/l,g[1]/l,g[2]/l)}
 for(let k=1;k<Z-1;k++)for(let j=1;j<Y-1;j++)for(let i=1;i<X-1;i++){const s0=S[id(i,j,k)]<0;for(const[a,b,c]of[[[1,0,0],[0,1,0],[0,0,1]],[[0,1,0],[0,0,1],[1,0,0]],[[0,0,1],[1,0,0],[0,1,0]]]){if(s0===S[id(i+a[0],j+a[1],k+a[2])]<0)continue;
 const w=(m,q)=>ix[id(i-b[0]*m-c[0]*q,j-b[1]*m-c[1]*q,k-b[2]*m-c[2]*q)],A=w(0,0),B=w(1,0),C=w(1,1),D=w(0,1);if(A<0||B<0||C<0||D<0)continue;T.push(A,B,C,A,C,D)}}
 return[new Float32Array(V),new Uint16Array(T)]}
-const FR=(()=>{const[v,t]=frogMesh(),va=gl.createVertexArray(),vb=gl.createBuffer(),ib=gl.createBuffer(),sb=gl.createBuffer();gl.bindVertexArray(va);gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,v,gl.STATIC_DRAW);for(const i of[2,3]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,(i-2)*12)}
-gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,t,gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,sb);for(const i of[0,1]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,i*16);gl.vertexAttribDivisor(i,1)}gl.bindVertexArray(null);
-return{n:0,tris:t.length/3,verts:v.length/6,set(a){this.n=a.length/8;if(this.n){gl.bindBuffer(gl.ARRAY_BUFFER,sb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(a),gl.DYNAMIC_DRAW)}},draw(){if(!this.n)return;use(P.frog);gl.bindVertexArray(va);gl.drawElementsInstanced(gl.TRIANGLES,t.length,gl.UNSIGNED_SHORT,0,this.n)}}})();
+const FR=(()=>{let tn=0;const va=gl.createVertexArray(),vb=gl.createBuffer(),ib=gl.createBuffer(),sb=gl.createBuffer();gl.bindVertexArray(va);gl.bindBuffer(gl.ARRAY_BUFFER,vb);for(const i of[2,3]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,24,(i-2)*12)}
+gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bindBuffer(gl.ARRAY_BUFFER,sb);for(const i of[0,1]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,32,i*16);gl.vertexAttribDivisor(i,1)}gl.bindVertexArray(null);
+return{n:0,
+// the skin is worked out in a frame of its own while the shaders are being built, and kept for the next grade; false in the frame that did the work
+make(){if(tn)return true;const k=small?1:0,had=!!SKIN[k],[v,t]=SKIN[k]||(SKIN[k]=frogMesh());gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,v,gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,t,gl.STATIC_DRAW);tn=t.length;return had},set(a){this.n=a.length/8;if(this.n){gl.bindBuffer(gl.ARRAY_BUFFER,sb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(a),gl.DYNAMIC_DRAW)}},draw(){if(!this.n)return;use(P.frog);gl.bindVertexArray(va);gl.drawElementsInstanced(gl.TRIANGLES,tn,gl.UNSIGNED_SHORT,0,this.n)}}})();
 
 // ---------------------------------------------------------------- one pond
 const rnd=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
@@ -525,7 +543,7 @@ const dk=[];for(const[wx,wy,wr]of L.weeds||[]){const n=Math.floor(wr*wr*(small?1
 I.duck.set(dk)}
 let pads=[],grassD=[],grow=null,bedPaint=null,on=false,skyRow=-1,tick=0,skyFin=-1;
 // ready to draw? asked every frame while the shaders are being built
-function ready(){if(on)return true;if(!live||gl.isContextLost()||!built())return false;tile();on=true;if(bedPaint)bedPaint();if(tier>0)P.drop=prog(FSQ,PIC(1));return true}
+function ready(){if(on)return true;if(!live||gl.isContextLost()||!FR.make()||!built())return false;sound();tile();on=true;if(bedPaint)bedPaint();if(tier>0)P.drop=prog(FSQ,PIC(1));return true}
 function within(R){let a=0,b=grassD.length;while(a<b){const m=a+b>>1;if(grassD[m]<R)a=m+1;else b=m}return a}
 function big(a,st,R){const[x,y,r]=[a[0]+.5,a[1]+.5,a[2]];st.push(x,y,r*1.06,-r*.18,R(),.6+.4*R(),.72,0);for(let k=0;k<5;k++){const t=R()*6.28,q=r*(.22+.2*R());st.push(x+Math.cos(t)*(r-q*.7),y+Math.sin(t)*(r-q*.7),q,-.05,R(),R(),.8,0)}}
 // the one stone the player moves is warmer and drawn from its own buffer

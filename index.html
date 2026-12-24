@@ -66,7 +66,7 @@ kbd{font:inherit;font-size:12px;border:1px solid currentColor;opacity:.55;border
 <div id="top"><b id="lvname"></b><button id="lang"></button><button id="ponds"></button><button id="snd"></button></div>
 <div id="bar"><div id="tell"><div id="msg"></div><div id="sub"></div></div><button id="listen"></button><button id="hint"></button><button id="again"></button><button id="next" class="go"></button></div>
 <div id="menu"><div><div id="mtop"><b id="mname"></b><button id="mclose"></button></div><div id="mbody"></div></div></div>
-<script src="water.js?v=2412R"></script>
+<script src="water.js?v=2412U"></script>
 <script>
 //CORE>
 const N=120,STEPS=760,DAMP=0.9982,RB=10,DISP=0.07;
@@ -414,7 +414,7 @@ function tend(dt){const wait=document.hidden?0:performance.now()-born;if(documen
 // a graphics driver that cannot build a grade, or takes forever, does not get to stop the game
 if(WB&&(WB.bad()||!WB.ready()&&wait>40000)){topTier=WB.tier-1;WB.free();WB=null;store.set('pleso-try','');return}
 if(!WB&&WA.tier>=0&&(WA.bad()||!WA.ready()&&wait>15000)&&!WA.gl.isContextLost()){topTier=WA.tier-1;grade(topTier);return}
-if(WB){if(WB.ready()&&(state==='idle'||state==='done'||state==='card')){const old=WA;WA=WB;WB=null;fill();WA.ripe();old.free();qual=1;okT=0;reQ=1}return}
+if(WB){if(WB.ready()&&!WB.bad()&&(state==='idle'||state==='done'||state==='card')){const old=WA;WA=WB;WB=null;fill();WA.ripe();old.free();qual=1;okT=0;reQ=1}return}
 if(!WA.ready()||document.hidden||WA.gl&&WA.gl.isContextLost())return;if(stage.classList.contains('wait'))stage.classList.remove('wait');okT+=dt;
 if(okT>4&&okT-dt<=4){store.set('pleso-try','');if(WA.tier>=0)store.set('pleso-gfx',WA.tier)}
 if(!benched&&okT>1&&LASTP&&state==='idle'&&gfxMode==='auto'){benched=true;if(WA.tier>=topTier||WA.tier<0)return;const ms=WA.bench(LASTP,3),k=GCOST[WA.tier];let t=WA.tier;while(t<topTier&&ms*GCOST[t+1]/k<13)t++;window.__gfx=[WA.tier,+ms.toFixed(1),t];if(t>WA.tier)grade(t)}}
