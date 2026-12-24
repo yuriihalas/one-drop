@@ -272,9 +272,9 @@ const CH=[[0,'Ранок','Morning'],[5,'Свій камінь','Your own stone'
 const ORDER=CH.flatMap(c=>Array.from({length:10},(_,k)=>c[0]*10+k)),posOf=i=>ORDER.indexOf(i),moodOf=i=>MOODS[[0,1,2,3,4,3,1][Math.floor(i/10)]];
 const SPEED=150,LAST=ORDER[ORDER.length-1];
 // every ten ponds have their own hour, and the last ten lie under the moon: the sun stands elsewhere, so shadows and glints move, and the light changes colour
-const MOODS=[{sun:[-.38,-.46,.9],tint:[1,1,1],amb:'day'},{sun:[.42,-.36,.95],tint:[1.05,1,.9],amb:'day'},{sun:[-.22,.46,.9],tint:[.8,.86,.95],cloudy:1,rain:1,ka:[.098,.066,.096],body:[.006,.013,.011],amb:'day'},{sun:[.6,.3,.68],tint:[1.08,.93,.78],ka:[.078,.048,.086],body:[.009,.020,.011],amb:'eve'},{sun:[-.33,.4,.8],tint:[1,1,1],night:1,amb:'night'}];
+const MOODS=[{sun:[-.38,-.46,.9],tint:[1,1,1],amb:'day'},{sun:[.42,-.36,.95],tint:[1.05,1,.9],amb:'day'},{sun:[-.22,.46,.9],tint:[.8,.86,.95],cloudy:1,rain:1,ka:[.098,.066,.096],body:[.006,.013,.011],amb:'day'},{sun:[.6,.3,.68],tint:[1.05,.94,.83],ka:[.084,.058,.080],body:[.009,.020,.011],amb:'eve'},{sun:[-.33,.4,.8],tint:[1,1,1],night:1,amb:'night'}];
 let need=4,lvI=0,T=0.068,state='card',tries=0,marks=[],splash=null,hintLv=0,acc=0,last=performance.now(),size=600;
-let camK=0,camGoal=0,camDur=1.8,theta=0,finT=0,ringT=0,tscale=1,fin=0,finGoal=0,phase='',dropAt=null;
+let camK=0,camGoal=0,camDur=1.8,theta=0,side=0,finT=0,ringT=0,tscale=1,fin=0,finGoal=0,phase='',dropAt=null;
 let disp=[0,0,0,0,0,0],wasLit=[0,0,0,0,0,0],bursts=[],litOrder=[],closing=false;
 let fly1=null,leap=null,leapT=0,fish=[],fishT=0,specks=[],fall=null,spray=[],dropT=-1,dropOn=0,foc=0,focGoal=0,fly=0,flyGoal=0,relanded=0;
 // pond life: two or three fish glide under the surface, turn away from stone and shore, and dart off when a drop lands near them
@@ -293,7 +293,7 @@ const B=[.03,.16,.22],fl=sit?.05:Math.sin(now/9)*.5;on(-1.3,0,.02,1.35,.10,.10,0
 for(const s of[-1,1]){on(.28,s*1.15,.16+Math.abs(fl)*.3,.22,1.15,.015,s*-.16,0,[.55,.62,.62],9);on(-.12,s*1.05,.16-Math.abs(fl)*.2,.27,1.05,.015,s*.12,0,[.5,.58,.6],9)}}
 // pond skaters stand on the skin of the water, row in short strokes and rest in between; every stroke leaves small rings
 let skaters=[],trains=[],rainT=0,EL=[],pollen=[];
-const hz=(x,y)=>{const i=(y|0)*N+(x|0);return(U[i]||0)*WAVE};
+const hz=(x,y)=>{const i=(y|0)*N+(x|0);return(U[i]||0)*waveH()};
 function skate(dt){for(const q of skaters){q.w-=dt;const wet=(x,y)=>x>6&&y>6&&x<N-6&&y<N-6&&!blk[(y|0)*N+(x|0)]&&WA.shore(x,y)>3&&!BUOYS.concat(QS).some(b=>Math.hypot(b[0]-x,b[1]-y)<9)&&!(STONE&&Math.hypot(STONE[0]-x,STONE[1]-y)<STONE[2]+3);
 if(q.w<=0){q.w=.5+Math.random()*2.6;for(let k=0;k<14;k++){const a=q.a+(Math.random()-.5)*(1+k*.4);if(wet(q.x+Math.cos(a)*7,q.y+Math.sin(a)*7)){q.ta=a;q.v=26+Math.random()*14;trains.push({x:q.x,y:q.y,t:0,a:.018});break}}}
 const w=q.ta-q.a;q.a+=Math.atan2(Math.sin(w),Math.cos(w))*Math.min(1,dt*10);const nx=q.x+Math.cos(q.a)*q.v*dt,ny=q.y+Math.sin(q.a)*q.v*dt;if(wet(nx,ny)){q.x=nx;q.y=ny}q.v*=Math.exp(-dt*5);
@@ -353,7 +353,9 @@ function chime(k){const f=NOTES[k%4],p=BUOYS[litOrder[k]]?panOf(BUOYS[litOrder[k
 function dusk(){[130.81,196,261.63,329.63,392].forEach((f,i)=>{voice([[0,f*.998]],[[2.4,.022/(1+i*.35)],[5,.014/(1+i*.35)],[9,1e-4]],{at:i*.22,pan:-.5,air:.9});voice([[0,f*1.003]],[[2.8,.018/(1+i*.35)],[5.5,.012/(1+i*.35)],[9.5,1e-4]],{at:i*.22,pan:.5,air:.9})})}
 function sndLabel(){const b=$('snd'),t=muted?tr('Звук вимкнено','Sound off'):tr('Звук увімкнено','Sound on');b.title=t;b.setAttribute('aria-label',t);b.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/>'+(muted?'<path d="M16 9.5l5 5M21 9.5l-5 5"/>':'<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>')+'</svg>'}
 // the pond is a square inside the window; the meadow around it fills the rest. ox, oy: its corner on the overlay, in pixels
-let ox=0,oy=0,qual=1,WA=null;const WAVE=9;
+let ox=0,oy=0,qual=1,WA=null;
+// from above the wave is drawn a little taller than life, so that it can be read; close to the water it is its own size
+const waveH=()=>9-4*ease(camK);
 function resize(){const w=innerWidth,h=innerHeight,narrow=w<600,top=narrow?64:58,bot=narrow?158:96,css=Math.max(240,Math.min(w-(narrow?4:24),h-top-bot)),cap=(WA&&WA.small?1.5e6:3.0e6),dpr=Math.min(devicePixelRatio||1,2,Math.sqrt(cap/(w*h)))*qual,od=Math.min(devicePixelRatio||1,2);
 size=Math.round(css*od);ox=Math.round((w-css)/2*od);oy=Math.round((top+(h-top-bot-css)/2)*od);ov.width=Math.round(w*od);ov.height=Math.round(h*od);glc.width=Math.round(w*dpr);glc.height=Math.round(h*dpr)}
 function water(){try{WA=Water(glc)}catch(e){WA=null;console.error(e)}}
@@ -423,7 +425,7 @@ function drop(x,y){fall=null;spray=[];dropAt=[x,y];dropT=0;dropOn=1;drops=plan&&
 function ring(x,y,amp){trains.push({x:x+.5,y:y+.5,t:0,a:amp*.4});for(let j=-6;j<=6;j++)for(let i=-6;i<=6;i++){const X=x+i,Y=y+j;if(X<1||Y<1||X>=N-1||Y>=N-1||blk[Y*N+X])continue;const v=-amp*Math.exp(-(i*i+j*j)/6);U[Y*N+X]+=v;P[Y*N+X]+=v}}
 function dropAll(){for(const[x,y]of drops)simDrop(x,y)}
 function score(){if(!marks.length)return;let v;if(LV.tune){const j=judge();v=j.ok?1:Math.max(0.2,0.95-j.err/70)}else v=woke()?0.5:Math.min(...MX)/T;for(const m of marks.slice(-drops.length))m.s=v}
-function win(){state='win';$('sub').textContent='';phase='A';finT=0;ringT=-1;theta=0;win.n=0;score();doneSet.add(lvI);store.set('pleso-done2',[...doneSet].join(','));paintLv();
+function win(){state='win';$('sub').textContent='';phase='A';finT=0;ringT=-1;theta=0;pickSide();win.n=0;score();doneSet.add(lvI);store.set('pleso-done2',[...doneSet].join(','));paintLv();
 const n=BUOYS.length;if(tries===1&&!hintLv){firstSet.add(lvI);store.set('pleso-first',[...firstSet].join(','))}
 $('fint').textContent=n===1?tr('Латаття розкрилося','The lily has opened'):n===2?tr('Обидва розкрилися','Both have opened'):n===3?tr('Усі три розкрилися','All three have opened'):n===4?tr('Усі чотири розкрилися','All four have opened'):tr('Усі латаття розкрилися','All the lilies have opened');
 $('fins').textContent=tries===1?tr('з першої спроби ★','on the first try ★'):tr('спроба № ','try no. ')+tries;if(lvI===LAST&&!LV.tune){$('fint').textContent=ORDER.length===70?tr('Усі сімдесят ставків','All seventy ponds'):tr('Усі ставки','All the ponds');$('fins').textContent=tr('плесо засинає','the water falls asleep')}
@@ -520,13 +522,15 @@ g.font='700 '+Math.round((16+8*a)*px)+'px Georgia,serif';g.textAlign='center';g.
 for(const b of bursts){if(b.t<0||b.t>=1)continue;const a=b.t;g.strokeStyle='rgba(255,214,120,'+(0.95*(1-a))+')';g.lineWidth=(5*(1-a)+1)*px;g.beginPath();g.arc((b.x+.5)*K,(b.y+.5)*K,(4+a*13)*K,0,7);g.stroke();
 g.fillStyle='rgba(255,236,180,'+(0.35*(1-a)*(1-a))+')';g.beginPath();g.arc((b.x+.5)*K,(b.y+.5)*K,(3+a*6)*K,0,7);g.fill()}}
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
-function camera(){const k=ease(camK),el=(90-75*k)*Math.PI/180,d=Math.exp(Math.log(600)*(1-k)+Math.log(104)*k),ex=60+12*k,th=theta*Math.min(1,k*3);
+// after a win the eye comes down to the water; it takes the side from which reeds and stones do not hide the drop, and does not go round without a need
+function pickSide(){side=0;const[a,b]=[dropAt[0]+.5,dropAt[1]+.5];let m=1e9;for(let i=0;i<=40;i++){const s=(i%2?1:-1)*Math.ceil(i/2)*.15;let v=Math.abs(s)*.12;for(const q of[.35,.5,.65])v+=WA.veil(a+25.4*Math.sin(s+q),b+25.4*Math.cos(s+q),14.2,a,b);if(v<m){m=v;side=s}}return m}
+function camera(){const k=ease(camK),el=(90-75*k)*Math.PI/180,d=Math.exp(Math.log(600)*(1-k)+Math.log(104)*k),ex=60+12*k,th=theta*Math.min(1,k*3)+side*ease(Math.min(1,Math.max(0,k*1.15-.15)));
 const f=ease(foc),fx=dropAt?dropAt[0]+.5:60,fy=dropAt?dropAt[1]+.5:60,el2=el+f*0.25,d2=d*(1-0.72*f);
 const tg=[60+(fx-60)*f,60-3*k+(fy-60+3*k)*f,0],cp=[tg[0]+d2*Math.cos(el2)*Math.sin(th),tg[1]+d2*Math.cos(el2)*Math.cos(th),d2*Math.sin(el2)];
 const w=Math.min(1,k*5),up=[0,-(1-w),w],ul=Math.hypot(up[1],up[2]);
 const r=glc.width/innerWidth,od=ov.width/innerWidth,h0=size/od/2,h1=Math.min(innerHeight*.62,Math.max(h0,innerWidth*.5)),m2=Math.min(1,k*1.4);
 return{cp,ct:tg,up:[0,up[1]/ul,up[2]/ul],f:d2/(ex*(1-0.80*f)),cx:((ox/od+h0)*(1-m2)+innerWidth/2*m2)*r,cy:((oy/od+h0)*(1-m2)+innerHeight/2*m2)*r,half:(h0*(1-m2)+h1*m2)*r}}
-function steps(dt,limit){acc+=dt*SPEED*tscale;let n=0;while(acc>=1&&(!limit||STEP<STEPS)&&n<(tscale>1?36:12)){simTick();acc-=1;n++}if(acc>3)acc=0}
+function steps(dt,limit){acc+=dt*SPEED*tscale;let n=0;while(acc>=1&&(!limit||STEP<STEPS)&&n<(tscale>1?48:18)){simTick();acc-=1;n++}if(acc>3)acc=0}
 function finale(dt,now){finT+=dt;
 if(phase==='A'){tscale=Math.max(0.14,1-finT/0.3*0.86);steps(dt);const n=Math.floor(finT/0.28);if(n>win.n&&win.n<BUOYS.length){const b=BUOYS[litOrder[win.n]??win.n];bursts.push({x:b[0],y:b[1],t:0});win.n++}
 if(finT>0.35+0.28*BUOYS.length){phase='B';finT=0;camGoal=1;camDur=1.9;finGoal=0.45;closing=true;stage.classList.add('fin')}}
@@ -558,10 +562,10 @@ on(0,0,2.0,.46,.66,0,0,[.30,.33,.34]);on(.25,.22,1.7,.36,.52,0,0,[.10,.11,.06]);
 if(fly>.01){const t=now/1000,hs=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*43758.5453;return v-Math.floor(v)};BUOYS.forEach(([x,y],i)=>{if(!wasLit[i]||closing)return;for(let k=0;k<6;k++){const s=i*6+k,bl=fly*Math.pow(.5+.5*Math.sin(t*2.3+s*4.1),3);GL.push(x+.5+Math.sin(t*.61+s*2.1)*(4+8*hs(s,1)),y+.5+Math.cos(t*.47+s*1.3)*(4+8*hs(s,2)),2+6*hs(s,3)+Math.sin(t*.83+s)*1.1,.6,1*bl,.82*bl,.28*bl,0)}
 if(lvI===LAST&&state==='win'&&phase==='D')for(let k=0;k<3;k++){const s=i*3+k,tt=finT-hs(s,9)*3;if(tt<0)continue;const f=Math.exp(-tt/14)*Math.min(1,tt*2)*(.85+.15*Math.sin(t*9+s*3));GL.push(x+.5+Math.sin(tt*.5+s)*1.5+tt*.9,y+.5+Math.cos(tt*.4+s)*1.2-tt*.5,1.5+tt*2.6*(.7+.5*hs(s,4)),1.7,1.5*f,.8*f,.28*f,0)}})}
 const FI=[];for(const f of fish)FI.push(f.x+.5,f.y+.5,f.a,3.1*f.s,-f.ph,f.s%.1*10,0,0);
-WA.frame({now,U,wave:WAVE,cam:camera(),fin,tilt:Math.min(1,ease(camK)*1.5),drop:[dropAt?dropAt[0]+.5:0,dropAt?dropAt[1]+.5:0,dropT,dropOn],trains,skaters,fish:FI,ell:EL,flat:FL,glow:GL,lil:BUOYS.map(([x,y],k)=>({x:x+.5,y:y+.5,show:BUOYS[k].show||0,lit:wasLit[k]&&!closing?Math.min(1,(now-wasLit[k])/500):0}))});
+WA.frame({now,U,part:dropAt&&state==='win'?[dropAt[0]+.5,dropAt[1]+.5,ease(camK)]:[0,0,0],wave:waveH(),cam:camera(),fin,tilt:Math.min(1,ease(camK)*1.5),drop:[dropAt?dropAt[0]+.5:0,dropAt?dropAt[1]+.5:0,dropT,dropOn],trains,skaters,fish:FI,ell:EL,flat:FL,glow:GL,lil:BUOYS.map(([x,y],k)=>({x:x+.5,y:y+.5,show:BUOYS[k].show||0,lit:wasLit[k]&&!closing?Math.min(1,(now-wasLit[k])/500):0}))});
 // a slow machine gets fewer pixels, never fewer frames
-if(document.hidden||dt>=.05){seen=0;slow=0}else{seen++;slow+=dt;if(seen>=90){const m=slow/seen;if(m>.024&&qual>.5){qual*=.85;resize()}seen=0;slow=0}}}
-function frame(now){const dt=Math.max(0,Math.min(0.05,(now-last)/1000));last=now;
+if(document.hidden){seen=0;slow=0}else{seen++;slow+=dt;if(seen>=90||slow>=2.5&&seen>=20){const m=slow/seen;if(m>.024&&qual>.4){qual=Math.max(.4,qual*(m>.045?.7:.85));resize()}seen=0;slow=0}}}
+function frame(now){const dt=Math.max(0,Math.min(0.1,(now-last)/1000));last=now;   // a slow phone draws fewer frames, but its water keeps the same pace down to ten a second
 camK+=Math.sign(camGoal-camK)*Math.min(Math.abs(camGoal-camK),dt/camDur);
 foc+=Math.sign(focGoal-foc)*Math.min(Math.abs(focGoal-foc),dt/(focGoal?1.1:2.2));fly+=(flyGoal-fly)*Math.min(1,dt*0.7);
 fin+=Math.sign(finGoal-fin)*Math.min(Math.abs(finGoal-fin),dt/(finGoal?1.6:0.6));
