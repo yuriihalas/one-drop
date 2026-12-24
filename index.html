@@ -60,13 +60,16 @@ kbd{font:inherit;font-size:12px;border:1px solid currentColor;opacity:.55;border
 @media (max-width:600px){#bar{flex-wrap:wrap;gap:8px;padding:8px 8px calc(10px + env(safe-area-inset-bottom))}#tell{flex-basis:100%;max-width:none;padding:8px 12px}#msg{font-size:14px;min-height:40px}#sub{font-size:12px}#bar button{flex:1;padding:10px 6px;font-size:13.5px}#top{padding:10px}#top b{font-size:16px}}
 @media (pointer:coarse){kbd{display:none}}
 @media (prefers-reduced-transparency:reduce){#tell,button,#card>div{backdrop-filter:none;-webkit-backdrop-filter:none;background:#17241b}}
+.plain *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+:where(.plain) button,.plain #tell,.plain #card>div{background:rgba(18,28,21,.86)}
+.plain #menu{background:rgba(14,22,16,.95)}
 </style></head><body>
 <div id="stage"><canvas id="gl"></canvas><canvas id="ov"></canvas><div class="barx" id="bt"></div><div class="barx" id="bb"></div><div id="rep"></div><div id="fin"><b id="fint"></b><span id="fins"></span></div>
 <div id="card"><div><small id="cnum"></small><h2 id="cname"></h2><p id="ctext"></p><button id="clisten"></button> <button class="go" id="cgo"></button></div></div></div>
 <div id="top"><b id="lvname"></b><button id="lang"></button><button id="ponds"></button><button id="snd"></button></div>
 <div id="bar"><div id="tell"><div id="msg"></div><div id="sub"></div></div><button id="listen"></button><button id="hint"></button><button id="again"></button><button id="next" class="go"></button></div>
 <div id="menu"><div><div id="mtop"><b id="mname"></b><button id="mclose"></button></div><div id="mbody"></div></div></div>
-<script src="water.js?v=2413D"></script>
+<script src="water.js?v=2413E"></script>
 <script>
 //CORE>
 const N=120,STEPS=760,DAMP=0.9982,RB=10,DISP=0.07;
@@ -389,12 +392,13 @@ let ox=0,oy=0,qual=1,reQ=0,WA=null; // reQ: the sharpness changes before the nex
 // from above the wave is drawn a little taller than life, so that it can be read; close to the water it is its own size
 const waveH=()=>9-4*ease(camK);
 function resize(){const w=innerWidth,h=innerHeight,narrow=w<600,top=narrow?64:58,bot=narrow?158:96,css=Math.max(240,Math.min(w-(narrow?4:24),h-top-bot)),cap=[8e5,1.5e6,3e6][WA&&WA.tier>0?WA.tier:0],dpr=Math.min(devicePixelRatio||1,2,Math.sqrt(cap/(w*h)))*qual,od=Math.min(devicePixelRatio||1,2);
-size=Math.round(css*od);ox=Math.round((w-css)/2*od);oy=Math.round((top+(h-top-bot-css)/2)*od);ov.width=Math.round(w*od);ov.height=Math.round(h*od);glc.width=Math.round(w*dpr);glc.height=Math.round(h*dpr)}
+size=Math.round(css*od);ox=Math.round((w-css)/2*od);oy=Math.round((top+(h-top-bot-css)/2)*od);ov.width=Math.round(w*od);ov.height=Math.round(h*od);glc.width=Math.round(w*dpr);glc.height=Math.round(h*dpr);document.documentElement.classList.toggle('plain',!WA||WA.tier<1)} // frosted glass over moving water is redrawn with every picture: weak computers get a plain panel
 // ---- how strong is this computer? The first visit starts with the light pond, which any machine can draw. A second later the game measures how long
 // a picture takes and, where there is strength to spare, builds a richer pond in the background and swaps it in between two throws. If a grade
 // ever freezes or loses the browser, the note left in `pleso-try` is still there on the next visit, and that grade is not tried again for two weeks.
 let WB=null,smooth=true,topTier=2,okT=0,benched=false,LASTP=null,lostN=0;const gfxMode=store.get('pleso-gfx-mode')||'auto';
-(function(){let name='';try{const x=document.createElement('canvas').getContext('webgl2');if(!x)throw 0;const e=x.getExtension('WEBGL_debug_renderer_info');name=String(x.getParameter(e?e.UNMASKED_RENDERER_WEBGL:x.RENDERER));const l=x.getExtension('WEBGL_lose_context');if(l)l.loseContext()}catch(e){}
+(function(){let name='';try{const c=document.createElement('canvas'),x=c.getContext('webgl2',{failIfMajorPerformanceCaveat:true});if(!x){name='software';throw 0} // no graphics card: say so at once, do not spend a second and a half starting an imitation of one
+const e=x.getExtension('WEBGL_debug_renderer_info');name=String(x.getParameter(e?e.UNMASKED_RENDERER_WEBGL:x.RENDERER));const l=x.getExtension('WEBGL_lose_context');if(l)l.loseContext()}catch(e){}
 const soft=/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);smooth=!soft&&!/intel|mali|powervr|adreno.{0,8} [2-5]\d\d/i.test(name);if(soft)topTier=-1;else if(Math.min(screen.width,screen.height)<700||matchMedia('(pointer:coarse)').matches)topTier=1;
 const was=store.get('pleso-try');if(was){store.set('pleso-max',(+was-1)+'|'+Date.now());store.set('pleso-gfx',Math.max(0,+was-1));store.set('pleso-try','')}
 const m=(store.get('pleso-max')||'').split('|');if(m[1]&&Date.now()-m[1]<12096e5)topTier=Math.min(topTier,+m[0])})();
@@ -596,7 +600,9 @@ why={x:p[0],y:p[1],k,q,id,paths:drops.map(([x,y])=>pathTo(travel(x,y),p[0],p[1])
 return q?'':{far:tr('Воно задалеко: дорогою хвиля ослабла.','It is too far: the wave grew weak on the way.'),weeds:tr('Хвилю загасила ряска.','The duckweed ate the wave.'),rocks:tr('Його затулив камінь.','A rock is in the way.'),stone:tr('Його затулив ваш камінь.','Your own stone is in the way.'),walls:tr('Його закрила стіна.','A wall is in the way.'),lands:tr('Його закрив берег.','The shore is in the way.')}[id]}
 function heat(s){return s<0?'rgba(255,255,255,.6)':s>=1?'#7be0a0':s>=.85?'#ff9d4d':s>=.6?'#f2cf5b':'#8fb4d6'}
 function label(t,x,y,px,col){g.font='600 '+Math.round(14*px)+'px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=3.5*px;g.strokeStyle='rgba(8,24,32,.85)';g.strokeText(t,x,y);g.fillStyle=col||'#fff';g.fillText(t,x,y)}
-function overlay(now){const K=size/N,px=Math.max(size/600,.9*ov.width/innerWidth);   // on a phone the signs stay big enough to read
+let odd=0;
+function overlay(now){if(WA.tier<0&&camK<.02&&(odd^=1))return; // without a graphics card the signs are redrawn in every other picture
+const K=size/N,px=Math.max(size/600,.9*ov.width/innerWidth);   // on a phone the signs stay big enough to read
 g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,ov.width,ov.height);ov.style.opacity=camK<0.02?1:0;if(camK>=0.02)return;g.setTransform(1,0,0,1,ox,oy);
 const L=LEVELS[lvI];
 if(state!=='card')BUOYS.forEach(([x,y],k)=>{if(wasLit[k])return;g.strokeStyle='rgba(255,255,255,.8)';g.lineWidth=1.8*px;g.setLineDash([4*px,4.5*px]);g.lineCap='round';g.beginPath();g.arc((x+.5)*K,(y+.5)*K,need*K,0,7);g.stroke();g.setLineDash([])});
@@ -619,7 +625,7 @@ for(let k=0;k<2;k++){const a=(ph+k*.5)%1;g.strokeStyle='rgba(255,255,255,'+(0.85
 g.fillStyle='#fff';g.beginPath();g.arc(cx,cy,4*px,0,7);g.fill();label(tr('Торкніться води','Tap the water'),cx,cy+44*px,px)}
 if(lvI===2&&!tries&&!echoes.length){const cx=(L.lilies[0][0]+.5)*K,cy=(L.lilies[0][1]+.5)*K,ph=(now/1000)%1.6/1.6;for(let k=0;k<2;k++){const a=(ph+k*.5)%1;g.strokeStyle='rgba(255,214,107,'+(.95*(1-a))+')';g.lineWidth=2.4*px;g.beginPath();g.arc(cx,cy,(6+a*6)*K,0,7);g.stroke()}label(tr('Спитайте луну','Ask the echo'),cx,cy+11*K,px)}
 if(hover&&!dragS&&!echoAt(...hover)&&!onStone(...hover)){const[hx,hy]=hover,cx=(hx+.5)*K,cy=(hy+.5)*K;if(canDrop(hx,hy)){const key=hx+','+hy+','+lvI;if(key!==ttKey){ttKey=key;tt=travel(hx,hy)}
-const ph=(now/1000*40)%40;g.lineWidth=2*px;const rg=rings(tt,ph+6,K);for(let k=0;k<7;k++){const lv=ph+k*40+6;if(lv>262)break;const al=0.55*Math.exp(-lv/95)*Math.min(1,lv/14);g.strokeStyle='rgba(255,255,255,'+al.toFixed(3)+')';g.stroke(rg[k])}
+const ph=(now/1000*40)%40;g.lineWidth=2*px;const rg=rings(tt,ph+6,K);for(let k=0;k<7;k++){const lv=ph+k*40+6;if(lv>(WA.tier<0?150:262))break;const al=0.55*Math.exp(-lv/95)*Math.min(1,lv/14);g.strokeStyle='rgba(255,255,255,'+al.toFixed(3)+')';g.stroke(rg[k])}
 g.strokeStyle='#fff';g.lineWidth=2*px;g.beginPath();g.arc(cx,cy,5*px,0,7);g.stroke()}
 else{for(const[x,y]of BUOYS)if(Math.hypot(x-hx,y-hy)<16){g.fillStyle='rgba(240,120,110,.16)';g.strokeStyle='rgba(240,120,110,.7)';g.lineWidth=1.5*px;g.beginPath();g.arc((x+.5)*K,(y+.5)*K,16*K,0,7);g.fill();g.stroke()}
 g.strokeStyle='rgba(240,120,110,.95)';g.lineWidth=2.5*px;const r=6*px;g.beginPath();g.moveTo(cx-r,cy-r);g.lineTo(cx+r,cy+r);g.moveTo(cx+r,cy-r);g.lineTo(cx-r,cy+r);g.stroke()}}}
