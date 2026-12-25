@@ -75,7 +75,7 @@ button{transition:transform .16s cubic-bezier(.3,1.6,.5,1),filter .16s}button:ac
 <div id="bar"><div id="tell"><div id="msg"></div><div id="sub"></div></div><button id="listen"></button><button id="hint"></button><button id="again"></button><button id="next" class="go"></button></div>
 <div id="menu"><div><div id="mtop"><b id="mname"></b><button id="mclose"></button></div><div id="mbody"></div></div></div>
 <script src="music.js?v=2512G"></script>
-<script src="water.js?v=2513F"></script>
+<script src="water.js?v=2514D"></script>
 <script>
 //CORE>
 const N=120,STEPS=760,DAMP=0.9982,RB=10,DISP=0.07;
@@ -452,8 +452,8 @@ else if(WA.tier<0&&!back){const once=gfxWhy==='soft'&&store.get('pleso-told');if
 if(quiet)text='';const key=text+small;if(key===noteKey)return;noteKey=key;if(text)g.textContent=text;g.className=(text?'on':'')+(small?' small':'')}
 function gfxLine(){const n=WA.tier<0?tr('спрощена','simple'):[tr('легка','light'),tr('середня','medium'),tr('найкраща','best')][WA.tier];let t=tr('Зараз: ','Now: ')+n+'. ';if(WA.tier<0)return t+gfxText();
 if(gfxWhy==='power'&&gfxMode!=='0')t+=tr('Для цієї відеокарти кращу не вмикаю, щоб браузер не завис.','A richer one is not used on this graphics card, so that the browser does not freeze.');else if(gfxWhy==='crash'&&gfxMode!=='0')t+=tr('Кращу вимкнено до '+day(until)+': минулого разу гра зависла або раптово закрилася.','A richer one is off until '+day(until)+': last time the game froze or closed suddenly.');else if(low)t+=tr('Комп’ютер зайнятий, тому якість трохи знижено. Гра поверне її сама.','The computer is busy, so the quality is a little lower. The game will raise it again by itself.');return t}
-let born=0; // when the pond being built was ordered
-function build(t){okT=0;born=performance.now();if(t>=0)store.set('pleso-try',t);const sheet=()=>{const c=document.createElement('canvas');c.id='gl';glc.replaceWith(c);glc=c;watch(c)};try{if(t>=0){if(WA&&WA.tier<0)sheet();return Water(glc,t,smooth)}}catch(e){console.error(e);return null}sheet();return FlatWater(glc)}
+let born=0,spent=0; // when the pond being built was ordered, and how long the game has really been running since: a covered window gets hardly any frames, and that is not the driver's fault
+function build(t){okT=0;spent=0;born=performance.now();if(t>=0)store.set('pleso-try',t);const sheet=()=>{const c=document.createElement('canvas');c.id='gl';glc.replaceWith(c);glc=c;watch(c)};try{if(t>=0){if(WA&&WA.tier<0)sheet();return Water(glc,t,smooth)}}catch(e){console.error(e);return null}sheet();return FlatWater(glc)}
 function water(t){if(t==null)t=gfxMode==='auto'?Math.min(topTier,Math.max(0,+store.get('pleso-gfx')||0)):Math.min(topTier,+gfxMode);if(resting2()){t=-1;gfxWhy='busy'}WA=build(t);if(!WA)WA=build(-1);stage.classList.add('wait')}
 water();if(rest[0])backAt=Date.now();
 const fill=()=>{WA.level(LV,{need,mood:moodOf(lvI),seed:lvI+1,blk});paintRocks()};
@@ -464,7 +464,7 @@ let sub=null;
 function standIn(now){if(WA.tier<0||WA.ready()&&!WA.gl.isContextLost()){if(sub&&!sub.end)sub.end=now+700;if(sub&&now>sub.end){sub.c.remove();sub=null}return sub}
 if(now-born<350&&!sub)return null;if(!sub){const c=document.createElement('canvas');c.id='tmp';glc.before(c);sub={c,w:FlatWater(c),key:''}}sub.end=0;stage.classList.add('wait');
 const key=lvI+'|'+STONE;if(sub.key!==key){sub.key=key;sub.w.level(LV,{need,mood:moodOf(lvI),seed:lvI+1,blk});sub.w.mine(STONE)}const W=Math.min(ov.width,1280),H=Math.round(ov.height*W/ov.width);if(sub.c.width!==W||sub.c.height!==H){sub.c.width=W;sub.c.height=H}return sub}
-function tend(dt){const wait=document.hidden?0:performance.now()-born;if(document.hidden)born=performance.now();
+function tend(dt){if(!document.hidden)spent+=dt*1000;const wait=spent;if(document.hidden)born=performance.now();
 // a graphics driver that cannot build a grade, or takes forever, does not get to stop the game
 if(WB&&(WB.bad()||!WB.ready()&&wait>40000)){topTier=WB.tier-1;WB.free();WB=null;easeAt=0;store.set('pleso-try','');return}
 if(!WB&&WA.tier>=0&&(WA.bad()||!WA.ready()&&wait>15000)&&!WA.gl.isContextLost()){topTier=WA.tier-1;gfxWhy='driver';back=0;grade(topTier);return}
@@ -759,7 +759,7 @@ if(fly>.01){const t=now/1000,hs=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*437
 if(lvI===LAST&&state==='win'&&phase==='D')for(let k=0;k<3;k++){const s=i*3+k,tt=finT-hs(s,9)*3;if(tt<0)continue;const f=Math.exp(-tt/14)*Math.min(1,tt*2)*(.85+.15*Math.sin(t*9+s*3));GL.push(x+.5+Math.sin(tt*.5+s)*1.5+tt*.9,y+.5+Math.cos(tt*.4+s)*1.2-tt*.5,1.5+tt*2.6*(.7+.5*hs(s,4)),1.7,1.5*f,.8*f,.28*f,0)}})}
 const FI=[];for(const f of fish)FI.push(f.x+.5,f.y+.5,f.a,3.1*f.s,-f.ph,f.s%.1*10,0,0);for(const f of fry)FI.push(f.x+.5,f.y+.5,f.a,3.1*f.s,-f.ph,.3,0,0);
 rainK+=((state==='run'||state==='win'?.35:1)-rainK)*Math.min(1,dt*3); // the drizzle steps back while the player watches the wave
-const pic={now,U,idle:state==='idle'||state==='card',rain:rainK,part:dropAt&&state==='win'?[...(fol>.5?[lily[0]+.5,lily[1]+.5]:[dropAt[0]+.5,dropAt[1]+.5]),ease(camK)*(fol>0&&fol<1?Math.abs(fol*2-1):1)]:[0,0,0],wave:waveH(),cam:camera(),fin,tilt:Math.min(1,ease(camK)*1.5),drop:[dropAt?dropAt[0]+.5:0,dropAt?dropAt[1]+.5:0,dropT,dropOn],trains,skaters,fish:FI,ell:EL,frogs:FRG,wings:WNG,flat:FL,glow:GL,lil:BUOYS.map(([x,y],k)=>({x:x+.5,y:y+.5,show:BUOYS[k].show||0,lit:wasLit[k]&&!closing?Math.min(1,(now-wasLit[k])/500):0}))};const si=standIn(now);if(WA.tier<0||si){const q=(si?si.c:glc).width/ov.width;pic.unit=size/N*q;pic.x0=ox*q;pic.y0=oy*q;pic.leaves=QS;pic.frogs3=[];for(let k=0;k<FRG.length;k+=8)pic.frogs3.push(FRG.slice(k,k+8));pic.fish=[];for(let k=0;k<FI.length;k+=8)pic.fish.push(FI.slice(k,k+8))}LASTP=pic;if(si)si.w.frame(pic);WA.frame(si?{...pic,fish:FI}:pic);
+const pic={now,U,rain:rainK,part:dropAt&&state==='win'?[...(fol>.5?[lily[0]+.5,lily[1]+.5]:[dropAt[0]+.5,dropAt[1]+.5]),ease(camK)*(fol>0&&fol<1?Math.abs(fol*2-1):1)]:[0,0,0],wave:waveH(),cam:camera(),fin,tilt:Math.min(1,ease(camK)*1.5),drop:[dropAt?dropAt[0]+.5:0,dropAt?dropAt[1]+.5:0,dropT,dropOn],trains,skaters,fish:FI,ell:EL,frogs:FRG,wings:WNG,flat:FL,glow:GL,lil:BUOYS.map(([x,y],k)=>({x:x+.5,y:y+.5,show:BUOYS[k].show||0,lit:wasLit[k]&&!closing?Math.min(1,(now-wasLit[k])/500):0}))};const si=standIn(now);if(WA.tier<0||si){const q=(si?si.c:glc).width/ov.width;pic.unit=size/N*q;pic.x0=ox*q;pic.y0=oy*q;pic.leaves=QS;pic.frogs3=[];for(let k=0;k<FRG.length;k+=8)pic.frogs3.push(FRG.slice(k,k+8));pic.fish=[];for(let k=0;k<FI.length;k+=8)pic.fish.push(FI.slice(k,k+8))}LASTP=pic;if(si)si.w.frame(pic);WA.frame(si?{...pic,fish:FI}:pic);
 // a slow machine gets fewer pixels, never fewer frames
 if(document.hidden||resting(now)||covered()){seen=0;slow=0}else{if(!seen)winAt=now;seen++;slow+=dt;if(seen>=90||slow>=2.5&&seen>=20||now-winAt>4000&&seen>3){const m=slow/seen;if(m>.024&&!WB&&WA.tier>=0&&WA.ready()&&now>calm&&((heavy=WA.bench(LASTP,2))>m*550||(calm=now+15000,false))){if(heavy>120){if(heavy>400||++hot>1)tire()}else{hot=0;if(m>.055&&WA.tier>0){grade(WA.tier-1);eased()}else if(qual>(WA.tier>0?.6:.45)){qual=Math.max(.45,qual*(m>.045?.7:.85));reQ=1;eased()}else if(WA.tier>0){grade(WA.tier-1);eased()}else if(m>.09)tire()}}else if(m<=.024)hot=0;seen=0;slow=0}}}
 let was='',heavy=0,winAt=0,calm=0; // heavy: how long one picture takes, ms; far too long means no stairs, straight to the simplest pond
