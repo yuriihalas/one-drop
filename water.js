@@ -18,7 +18,7 @@ const FL=gl.getExtension('EXT_color_buffer_float')||gl.getExtension('EXT_color_b
 const N=120,small=tier<2;
 const Q=[{bed:1024,sh:1024,srf:256,ca:512,ray:196,mid:256,grass:9000,vis:192,sky:[512,128],tile:512},{bed:1024,sh:1024,srf:384,ca:768,ray:280,mid:512,grass:26000,vis:384,sky:[768,192],tile:512},{bed:2048,sh:2048,srf:512,ca:1024,ray:560,mid:1024,grass:60000,vis:512,sky:[1024,256],tile:1024}][tier];
 const SW=tier>1?48:28,SH=tier>1?24:14; // a stone, round and down
-const PW=tier?6:4,PH=tier?12:8; // a petal: squares across and along
+const PW=tier>1?8:tier?6:4,PH=tier>1?18:tier?13:8,PA=tier?72:40; // a petal: squares across and along
 const trash=[];let live=true; // everything that must be given back when a pond of another grade takes over
 
 // ---------------------------------------------------------------- shaders: shared
@@ -327,12 +327,12 @@ vec2 px=dFdx(vP.xy),py=dFdy(vP.xy),ux=dFdx(vU),uy=dFdy(vU);float fwx=fwidth(vU.x
 #endif
 float tr=vM.x,gl=vM.y,ao=vM.z;
 if(vK==1.){float r=length(vU),a=atan(vU.y,vU.x);float nt=abs(a);if(r>.12&&nt<.13+.05*r||r>1.)discard;                    // a lily leaf: its slit, its veins
-float ve=rib(a*3.5+.5,.10/(r+.12)*.5)*smoothstep(.08,.3,r)*(1.-smoothstep(.75,1.,r)),mo=fbm(vP.xy*1.3+vC.r*50.);al*=.72+.55*mo;al=mix(al,al*1.55+vec3(.02,.03,0.),ve*.55);al=mix(al,vec3(.11,.055,.03),smoothstep(.955,1.,r)*.55);vec2 bq=mat2(.8,.6,-.6,.8)*vP.xy*1.35+vC.g*90.;bq+=.9*vec2(noise(bq*1.7),noise(bq*1.7+5.));float sp=noise(bq)*.7+noise(bq*2.7+3.)*.3;al=mix(al,vec3(.115,.085,.028),smoothstep(.72,.84,sp)*.42);al=mix(al,al*vec3(1.35,1.18,.7),smoothstep(.5,.75,fbm(vP.xy*.55+vC.r*70.))*.5);   // brown specks of age, a yellower side
+float ve=rib(a*3.5+.5,.10/(r+.12)*.5)*smoothstep(.08,.3,r)*(1.-smoothstep(.75,1.,r)),mo=fbm(vP.xy*1.3+vC.r*50.);al*=.72+.55*mo;al=mix(al,al*1.55+vec3(.02,.03,0.),ve*.55);al=mix(al,vec3(.11,.055,.03),smoothstep(.955,1.,r)*.55);vec2 bq=mat2(.8,.6,-.6,.8)*vP.xy*1.35+vC.g*90.;bq+=.9*vec2(noise(bq*1.7),noise(bq*1.7+5.));float sp=noise(bq)*.7+noise(bq*2.7+3.)*.3;if(sp>.86&&r>.38&&r<.97)discard;al=mix(al,vec3(.115,.085,.028),smoothstep(.71,.80,sp)*.55);al=mix(al,vec3(.045,.028,.012),smoothstep(.82,.85,sp)*.8);al=mix(al,al*vec3(1.35,1.18,.7),smoothstep(.5,.75,fbm(vP.xy*.55+vC.r*70.))*.5);   // brown specks of age, a yellower side
 float fk=rib(a*7.+.5+.35*sin(r*9.),.05/(r+.1))*smoothstep(.45,.75,r)*(1.-smoothstep(.85,1.,r));al*=1.+.35*fk;
 N3=normalize(N3+vec3(noise(vU*9.)-.5,noise(vU*9.+4.)-.5,0.)*.07);gl*=.4;al*=1.-.25*uNight;
 #if TIER>0
 if(uMist>.02){float dt=px.x*py.y-px.y*py.x;   // the leaf is quilted between its veins, and waxy: at a low angle it takes the sky
-if(abs(dt)>1e-8){vec2 tl=vec2(-sin(a),cos(a)),tw=normalize(vec2(dot(ux,tl)*py.y-dot(uy,tl)*px.y,dot(uy,tl)*px.x-dot(ux,tl)*py.x)*sign(dt)+1e-6);N3=normalize(N3+vec3(tw,0.)*sin(6.28319*(a*3.5+.5))*.17*uMist*smoothstep(.08,.35,r)*smoothstep(1.,.8,r));}gl=mix(gl,.17+.16*noise(vP.xy*.9+vC.r*40.),uMist);
+if(abs(dt)>1e-8){vec2 tl=vec2(-sin(a),cos(a)),tw=normalize(vec2(dot(ux,tl)*py.y-dot(uy,tl)*px.y,dot(uy,tl)*px.x-dot(ux,tl)*py.x)*sign(dt)+1e-6);N3=normalize(N3+vec3(tw,0.)*sin(6.28319*(a*3.5+.5))*.12*uMist*smoothstep(.08,.35,r)*smoothstep(1.,.8,r));}gl=mix(gl,.07+.11*noise(vP.xy*.9+vC.r*40.),uMist);
 vec2 bc=vP.xy*1.15,bi=floor(bc);float bh=noise(bi*3.7+.5),bk=noise(bi*5.3+9.5);vec2 bd=bc-bi-.5-.5*(vec2(noise(bi*2.3+4.5),noise(bi*4.1+7.5))-.5);float br=.06+.13*bk*bk,bl=length(bd)/br;   // a few beads of water that will not wet it
 if(bh>.68&&bl<1.&&r<.9){float bz=sqrt(1.-bl*bl);N3=normalize(vec3(bd/br*.95,bz+.12));al=al*(.62+.75*smoothstep(.2,-.9,dot(bd/br,normalize(uL.xy+1e-4))))+.004;gl=mix(gl,2.6,uMist);}}
 #endif
@@ -348,16 +348,22 @@ else if(vK>=3.&&vK<7.){vec2 q=vU;float r=length(q);if(vK==3.){float a=atan(q.y,q
 else if(vK==4.){float w=.42*sqrt(max(1.-q.x*q.x,0.))*(1.-.3*q.x);if(abs(q.y)>w)discard;al*=.8+.4*smoothstep(.0,.08,abs(q.y));N3=normalize(vec3(0.,q.y*1.2,1.));}                      // a fallen leaf
 else if(vK==5.){float a=atan(q.y,q.x);if(r>.55+.45*pow(abs(cos(a*4.)),.5))discard;al*=.62+.42*smoothstep(.2,.95,r)*(.72+.28*abs(cos(a*4.)));al*=.90+.16*noise(vP.xy*1.3);N3=normalize(vec3(q*.55*(.8-r),1.));if(r<.3){al=mix(vec3(.62,.30,.02),vec3(.70,.44,.05),smoothstep(.28,.05,r));N3=normalize(vec3(q*2.2,1.));}}                                     // a daisy
 else{float a=atan(q.y,q.x);if(r>.24+.76*pow(abs(cos(a*2.5)),9.))discard;al*=.6+.4*r;}}
-else if(vK==10.){vec3 l=vC;float ay=abs(l.y),leg=smoothstep(.80,.98,ay+.10*max(l.x-.6,0.)),dn=noise(l.xy*3.1+vU.x*17.)*.6+noise(l.yx*7.+4.)*.4;al=mix(vec3(.060,.110,.018),vec3(.095,.150,.026),dn);al=mix(al,vec3(.075,.078,.024),smoothstep(.45,.85,ay)*.55*(1.-leg));   // green back, bronze flanks
-vec2 sq=l.xy*vec2(1.75,1.9)+vec2(vU.x*9.,step(0.,l.y)*13.);sq+=.5*vec2(noise(sq*1.3),noise(sq*1.3+8.));float sp=noise(sq);al=mix(al,vec3(.020,.026,.009),smoothstep(.60,.68,sp)*(1.-leg)*smoothstep(-2.,-.6,l.x)*(1.-smoothstep(.9,1.2,l.x))*.85);
-al=mix(al,vec3(.024,.030,.010),smoothstep(.15,.45,sin(l.x*8.5+l.y*sign(l.y)*4.+2.*noise(l.xy*3.)))*leg*.8);                      // dark bars on the legs
-al=mix(al,vec3(.19,.24,.075),smoothstep(.075,.035,abs(l.y+.02*sin(l.x*5.)))*smoothstep(-1.65,-1.3,l.x)*smoothstep(1.6,1.2,l.x)*.8);   // the pale line down the back
-float fo=.50-.06*l.x;al=mix(al,vec3(.17,.135,.045),smoothstep(.07,.02,abs(ay-fo))*smoothstep(-1.3,-.9,l.x)*smoothstep(.85,.6,l.x)*.65);     // the two folds
-al=mix(al,vec3(.30,.29,.19),smoothstep(.42,.12,l.z)*(1.-leg)*.8);al=mix(al,vec3(.095,.115,.035),leg*smoothstep(.30,.10,l.z)*.6);                                                               // a pale belly
-vec3 ey=vec3(l.x-1.0,ay-.56,l.z-1.10);float er=length(ey*vec3(1.,1.15,1.)),aw=vM.w;if(aw>.5){if(er<.235&&ay>.42){vec2 pu=vec2(ey.x,ey.z);al=mix(vec3(.42,.27,.035),vec3(.10,.06,.012),smoothstep(.12,.23,er));if(length(ey.xy*vec2(.62,1.25)+vec2(0.,-.03))<.095)al=vec3(.002);gl=1.4;}}
-else{float sl=smoothstep(.03,.01,abs(ey.y-.075+ey.x*ey.x*.6))*step(er,.27);al=mix(al*(er<.26?1.15:1.),vec3(.012,.014,.006),sl);}
-float ty=length(vec2(l.x-.52,l.z-.72));al=mix(al,vec3(.085,.062,.024),smoothstep(.17,.14,ty)*step(.45,ay)*.7);
-N3=normalize(N3+(vec3(noise(l.xy*13.),noise(l.yx*13.+5.),.5)-.5)*.34+(vec3(noise(l.xy*31.),noise(l.yx*31.+5.),.5)-.5)*.20);gl*=gl>1.2?.8:.10+.62*smoothstep(.52,.80,noise(l.xy*46.+l.z*19.));}
+else if(vK==10.){vec3 l=vC;float ay=abs(l.y),leg=smoothstep(.80,.98,ay+.10*max(l.x-.6,0.)),dn=noise(l.xy*3.1+vU.x*17.)*.6+noise(l.yx*7.+4.)*.4,br=smoothstep(.35,.95,vU.x),aw=vM.w;   // from photographs of water frogs: some green, some olive brown
+al=mix(mix(vec3(.030,.054,.015),vec3(.064,.094,.024),dn),mix(vec3(.050,.044,.018),vec3(.082,.074,.028),dn),.15+br*.65);al=mix(al,vec3(.066,.062,.024),smoothstep(.40,.85,ay)*.6*(1.-leg));
+{vec2 sq=vec2(l.x*2.05+vU.x*9.,l.y*2.15+.5),si=floor(sq);float sd=9.;for(int j=-1;j<2;j++)for(int i=-1;i<2;i++){vec2 c=si+vec2(i,j);float h=hash(c+3.1);if(h<.34)continue;vec2 e=sq-c-.5-.36*(vec2(hash(c+7.7),hash(c+1.9))-.5);e.x*=.8;sd=min(sd,length(e)-(.17+.20*fract(h*9.)));}sd+=.09*(noise(l.xy*9.)-.5);float on=(1.-leg)*smoothstep(1.35,1.0,l.x)*smoothstep(.24,.55,l.z);
+al=mix(al,al*1.7+vec3(.012,.014,.0),smoothstep(.11,.03,sd)*on*.7);al=mix(al,vec3(.013,.016,.007),smoothstep(.03,-.03,sd)*on*.93);}                                 // round dark spots, each with a paler rim
+al=mix(al,vec3(.016,.020,.008),smoothstep(.15,.45,sin(l.x*8.5+l.y*sign(l.y)*4.+2.*noise(l.xy*3.)))*leg*.8);
+al=mix(al,vec3(.17,.21,.075),smoothstep(.06,.025,abs(l.y+.02*sin(l.x*5.)))*smoothstep(-1.65,-1.3,l.x)*smoothstep(1.6,1.2,l.x)*.85);   // the pale line down the back
+float fo=.50-.06*l.x;al=mix(al,vec3(.115,.098,.038),smoothstep(.075,.025,abs(ay-fo))*smoothstep(-1.3,-.9,l.x)*smoothstep(.85,.6,l.x)*.8);     // the two folds
+al=mix(al,vec3(.30,.29,.21),smoothstep(.40,.12,l.z)*(1.-leg)*.85);al=mix(al,vec3(.085,.10,.034),leg*smoothstep(.30,.10,l.z)*.6);
+float mo=.44+.05*smoothstep(1.6,.7,l.x);if(l.x>.62&&leg<.5){al=mix(al,vec3(.17,.17,.095),smoothstep(.10,.03,abs(l.z-mo+.065))*.55*smoothstep(.62,.8,l.x));al=mix(al,vec3(.008,.010,.005),smoothstep(.024,.008,abs(l.z-mo))*smoothstep(.62,.75,l.x)*.9);   // the lip and the line of the mouth
+al=mix(al,vec3(.005),smoothstep(.045,.02,length(vec3(l.x-1.62,ay-.12,(l.z-.70)*1.)))*.9);}                                                              // nostrils
+float ty=length(vec2(l.x-.63,l.z-.79))*1.3,te=smoothstep(.40,.46,ay)*smoothstep(.70,.64,ay)*smoothstep(.75,.6,abs(vN.z));al=mix(al,vec3(.075,.050,.020),smoothstep(.155,.135,ty)*te*.9);al=mix(al,vec3(.14,.11,.045),smoothstep(.028,.008,abs(ty-.15))*te*.7);   // the ear drum
+vec2 gq=(abs(vN.z)>.55?l.xy:l.xz+vec2(l.y*.4,3.))*30.;float gr=noise(gq);vec3 gn=vec3(noise(gq+vec2(.35,0.))-gr,noise(gq+vec2(0.,.35))-gr,0.);al*=.86+.28*gr;
+N3=normalize(N3+(vec3(noise(l.xy*7.+l.z*5.),noise(l.yx*7.+l.z*5.+5.),.5)-.5)*.22-gn*.75);gl=gl*(.22+.75*smoothstep(.45,.75,gr));
+vec3 ey=vec3(l.x-1.0,ay-.56,l.z-1.10);float er=length(ey*vec3(1.,1.15,1.)),lid=mix(.25,-.13,aw);if(er<.25&&ay>.40){float gz=ey.z-lid;if(aw>.02&&gz>0.){vec3 en=normalize(ey);N3=normalize(vN);float pu=length(ey.xz*vec2(.55,1.5)+vec2(0.,-.10));
+al=mix(vec3(.40,.29,.06),vec3(.11,.068,.014),smoothstep(.07,.21,er*.9+.05*noise(vec2(atan(ey.z,ey.x)*9.,er*20.))));al=mix(al,vec3(.55,.42,.10),smoothstep(.018,.0,abs(pu-.085)));if(pu<.075)al=vec3(.0015);gl=1.6;}   // a gold ring, a black pupil lying flat
+al=mix(al,vec3(.010,.012,.005),smoothstep(.022,.004,abs(gz)));}}
 else if(vK==11.){float ve=smoothstep(.16,.0,abs(fract(vU.x*(4.5+1.5*vU.y)+.5)-.5))*smoothstep(1.,.75,vU.y);al*=1.-.07*ve;al*=.93+.10*noise(vU*vec2(9.,3.)+vP.xy*.4);}   // a petal: fine veins from root to tip
 #if TIER>0
 else if(vK==0.&&uMist>.02){float fw=fwx,kn=smoothstep(.35,.06,fw)*uMist,sv=vC.g*700.;if(kn>.01){float mr=smoothstep(.20,.03,abs(vU.x));   // a blade up close: a keel down the middle, fibres along it, a dry tip
@@ -367,10 +373,14 @@ else if(vK==12.&&vU.y>.758&&vU.y<.947){vec2 q=vec2(asin(clamp(vU.x,-1.,1.))*5.+v
 else if(vK==7.){if(vM.w<0.&&fract(vU.y*9.)<.5)al*=.7;}
 if(uPass==1){o=vec4(1.);return;}if(uPass==2&&vP.z<-.02)discard;
 if(uPass==3){o=vec4(pow(al*(.55+.7*max(N3.z,0.)),vec3(1./2.2)),1.)*.9;return;}
-vec3 V=normalize(uCP-vP);if(dot(N3,V)<0.&&vK!=2.)N3=-N3;float nl=dot(N3,uL),vis=sunVis(vP+vec3(0.,0.,.06)+uL*.12);
+vec3 V=normalize(uCP-vP);if(dot(N3,V)<0.&&vK!=2.)N3=-N3;float nl=dot(N3,uL),vis=sunVis(vP+vec3(0.,0.,.06)+uL*.12);if(vK==11.)vis=.42+.58*vis;
 if(vK==9.){vec3 R=reflect(-V,N3);R.z=abs(R.z);float F=.04+.96*pow(1.-max(dot(N3,V),0.),4.);vec3 c=mix(vec3(.10,.14,.12)*(uSC+uAmb),sky(normalize(R)),clamp(F+.12,0.,1.))+uSC*pow(max(dot(R,uL),0.),90.)*5.;o=vec4(uPass==2?sqrt(min(c,4.)*.25):tone(fog(c,vP)),1.);return;}
 vec3 c=al*(uSC*vis*(max(nl,0.)+tr*max(-nl,0.)*vec3(.95,1.1,.45)+tr*.12)+uAmb*(.55+.45*N3.z)*ao+uSC*.045*ao);
 vec3 Hh=normalize(uL+V);float F=.03+.5*pow(1.-max(dot(N3,V),0.),5.);c+=gl*(uSC*vis*pow(max(dot(N3,Hh),0.),70.)*.55+uAmb*F*.8);if(uNight>.5)c=mix(c,vec3(dot(c,vec3(.25,.6,.15)))*vec3(.70,.90,1.22),.78);if(vK!=10.)c+=al*max(vM.w,0.)*vec3(1.5,.95,.5);
+#if TIER>0
+if((vK==1.||vK==10.)&&uMist>.02){vec3 R=reflect(-V,normalize(mix(N3,normalize(vN),vK==1.?.75:.1)));R.z=abs(R.z);float f2=1.-max(dot(N3,V),0.);c=mix(c,sky(normalize(R))*(vK==1.?1.:.8),uMist*(vK==1.?.05+.40*f2*f2*f2:(.03+.40*f2*f2*f2)*ao)*(1.-.5*uNight));}   // wax and wet skin hold the sky
+#endif
+
 o=vec4(uPass==2?sqrt(min(c,4.)*.25):tone(fog(c,vP)),1.);}`;   // the mirror keeps light itself, not screen colours
 // a blade: reed leaf, reed stem, cattail, grass; underwater ribbon
 const BLADE=VTX+`uniform float uGrow;layout(location=0) in vec4 a0;layout(location=1) in vec4 a1;
@@ -384,18 +394,18 @@ else if(kd<2.5)vC=i>1&&i<6?mix(vec3(.066,.034,.016),vec3(.105,.058,.026),se):mix
 vM=vec4(kd==2.?.1:.75,kd>.5?.35:.12,mix(kd<.5?.6:.35,1.,u),0.);vU=vec2(sd,u);vK=kd==2.?12.:0.;put(p);}`;
 // a lily leaf that lies on the wave: rings of a disc, bent by the water under it
 const PADV=VTX+`layout(location=0) in vec4 a0;layout(location=1) in vec4 a1;
-void main(){ivec2 g=ivec2(gl_VertexID%41,gl_VertexID/41);float a=float(g.x)/40.*6.28319,r=float(g.y)/7.;vec2 l=vec2(cos(a),sin(a))*r;
+void main(){ivec2 g=ivec2(gl_VertexID%${PA+1},gl_VertexID/${PA+1});float a=float(g.x)/${PA}.*6.28319,r=float(g.y)/7.;vec2 l=vec2(cos(a),sin(a))*r;
 float R=a0.z*(1.+.035*sin(a*3.+a0.w)+.02*sin(a*7.+a0.w*3.)),cu=smoothstep(.72,1.,r);float ro=a0.w;vec2 e=vec2(l.x*cos(ro)-l.y*sin(ro),l.x*sin(ro)+l.y*cos(ro))*R;vec4 w=sf(a0.xy),w2=sf(a0.xy+e*.6);
 float z=mix(w.x,w2.x,.5)+clamp(dot(w.yz,e),-1.,1.)*.45+.10+a1.x*.02+cu*cu*(.16+.10*sin(a*5.+a0.w*2.));z=max(z,sf(a0.xy+e).x+.10);   // a leaf lies on the water and bends with it
-vec3 n=normalize(vec3(-w.yz*.6-e/R*cu*.35,1.));vC=mix(vec3(.016,.056,.014),vec3(.034,.082,.018),a1.y)*mix(1.,1.25,a1.z);if(a1.y>.86)vC=vec3(.17,.15,.035);
+vec3 n=normalize(vec3(-w.yz*.6-e/R*cu*.35,1.));vC=mix(vec3(.013,.046,.014),vec3(.030,.070,.019),a1.y)*mix(1.,1.18,a1.z);if(a1.y>.86)vC=vec3(.17,.15,.035);
 vN=n;vM=vec4(.12,.16,1.,a1.z*.10);vU=l;vK=1.;put(vec3(a0.xy+e,z));}`;
 // a petal: a cupped blade that turns on its root, so a bud really opens
 const PETAL=VTX+`const int PW=${PW},PH=${PH};layout(location=0) in vec4 a0;layout(location=1) in vec4 a1;uniform vec4 uLil[6];uniform vec2 uLs[6];
-void main(){int i=int(a0.x+.5);vec4 L=uLil[i];float op=clamp(L.z,0.,1.25),wh=a0.y,az=a0.z,se=a0.w;ivec2 g=ivec2(gl_VertexID%(PW+1),gl_VertexID/(PW+1));float x=float(g.x)/float(PW)*2.-1.,u=1.-pow(1.-float(g.y)/float(PH),1.35);
-float nd=uLs[i].x,o1=smoothstep(0.,1.,min(op,1.)),len=mix(nd*.42,nd*1.02,min(op,1.1))*(1.-.15*wh)*(.94+.12*se),an=mix(.10+.05*wh,1.42-.33*wh,o1)+(se-.5)*.10,cv=mix(-.35,.30,o1);if(wh>2.5){len=nd*mix(.24,.36,fract(se*7.))*(.35+.65*o1);an=mix(.0,1.05,sqrt(se))*(.3+.7*o1);cv=-.45;}
+void main(){int i=int(a0.x+.5);vec4 L=uLil[i];float wh=a0.y,az=a0.z,se=a0.w,op=clamp(L.z*1.6-wh*.16-fract(se*13.7)*.12,0.,1.)+max(L.z-1.,0.)*(1.2-.2*wh);ivec2 g=ivec2(gl_VertexID%(PW+1),gl_VertexID/(PW+1));float x=float(g.x)/float(PW)*2.-1.,u=1.-pow(1.-float(g.y)/float(PH),1.7);
+float nd=uLs[i].x,o1=smoothstep(0.,1.,min(op,1.)),len=mix(nd*.42,nd*1.02,min(op,1.1))*(1.-.15*wh)*(.94+.12*se),an=mix(.10+.05*wh,1.42-.33*wh,o1)+(se-.5)*.10,cv=mix(-.35,.30,o1);if(wh>2.5){len=nd*mix(.30,.42,fract(se*7.))*(.35+.65*o1);an=mix(.0,.80,sqrt(se))*(.25+.75*o1);cv=mix(.05,.28,o1);}
 vec2 d=vec2(cos(az),sin(az)),s2=vec2(-d.y,d.x);float th=an-cv*u*1.1,rr=0.,zz=0.;for(int k=0;k<6;k++){float uu=u*(float(k)+.5)/6.,t2=an-cv*uu*2.;rr+=sin(t2);zz+=cos(t2);}rr*=u*len/6.;zz*=u*len/6.;
 float w=len*(wh>2.5?.075:.25)*pow(max(sin(3.14159*pow(u*.975+.022,.74)),0.),wh>2.5?.6:.88)*(wh>2.5?.8:mix(.8,1.,o1)),cup=.32*x*x*w;vec3 T=vec3(d*sin(an-cv*u*2.),cos(an-cv*u*2.)),S=vec3(s2,0.),Nn=normalize(cross(S,T));if(Nn.z<0.)Nn=-Nn;
-vec4 wv=sf(L.xy);vec3 p=vec3(L.xy+d*((wh>2.5?.01+.22*se:.12)+rr),wv.x+.28+zz+.05*wh)+S*x*w+Nn*cup;p.z=max(p.z,wv.x+.22);vN=normalize(Nn-S*x*.55);
+vec4 wv=sf(L.xy);vec3 p=vec3(L.xy+d*((wh>2.5?.01+.22*se:.12)+rr),wv.x+.28+zz+.05*wh)+S*x*w+Nn*cup;p.xy-=clamp(wv.yz,-.5,.5)*(p.z-wv.x)*.8;p.z=max(p.z,wv.x+.22);vN=normalize(Nn-S*x*.55);
 vec3 tip=mix(vec3(.86,.36,.50),vec3(.93,.84,.78),step(.55,fract(uLs[i].y*.37))),ba=vec3(.92,.86,.78);if(fract(uLs[i].y*.37)>.8){tip=vec3(.92,.72,.22);ba=vec3(.93,.84,.5);}vC=mix(ba,tip,smoothstep(.15,1.,u)*(1.-.22*wh));vC*=1.-.05*rib2(x)-.05*x*x;if(o1<.5)vC=mix(vC,vec3(.16,.22,.06),(1.-smoothstep(.02,.4,o1))*step(wh,.5)*.8);if(wh>2.5)vC=mix(vec3(.75,.36,.03),vec3(.95,.66,.10),u);
 vM=vec4(.8,.12,mix(.45,1.,u)*(1.-.1*wh),L.w*(wh>1.5?.55:.20)*(.25+.75*uFin));vU=vec2(x,u);vK=wh>2.5?0.:11.;put(p);}`.replace('void main(){int i=','float rib2(float x){return smoothstep(.25,.0,abs(fract(x*2.5)-.5));}\nvoid main(){int i=');
 // a stone: a sphere pushed in and out by noise
@@ -415,7 +425,9 @@ float cy=cos(a1.z),sy=sin(a1.z),cp=cos(a1.w),sp=sin(a1.w);p=vec3(p.x*cp-p.z*sp,p
 vC=a2.rgb;vN=n;vM=vec4(a2.w==8.?.6:.1,a2.w==9.?1.:.7,.6+.4*n.z,0.);vU=d.xy;vK=a2.w;put(a0.xyz+p);}`;
 // a frog: one smooth body, see frogMesh; a0: place and heading, a1: size, breath, head up, awake
 const FROG=VTX+`layout(location=0) in vec4 a0;layout(location=1) in vec4 a1;layout(location=2) in vec3 aP;layout(location=3) in vec3 aN;
-void main(){vec3 p=aP,n=aN;float b=smoothstep(1.,.2,abs(p.y))*smoothstep(1.1,.2,abs(p.x+.1));p+=n*(a1.y)*b;float up=a1.z*smoothstep(-1.2,1.4,p.x)*smoothstep(1.1,.6,abs(p.y));p.z+=up*.45;p*=a1.x;float c=cos(a0.w),s=sin(a0.w);
+void main(){vec3 p=aP,n=aN;float b=smoothstep(1.,.2,abs(p.y))*smoothstep(1.1,.2,abs(p.x+.1)),ju=max(a1.z-1.,0.),ay=abs(p.y);if(ju<=0.){p+=n*a1.y*b;p+=n*(.022+.05*a1.w)*(.5+.5*sin(uT*(4.+7.*a1.w)+a0.x))*smoothstep(.55,.2,length(vec3(p.x-1.05,p.y*.8,(p.z-.32)*1.3)));} // the sides breathe, the throat flutters
+else{float lg=smoothstep(.62,1.05,ay)*step(p.x,.35)+smoothstep(.75,1.05,ay)*step(.35,p.x)*.6,bk=.55+1.25*clamp((ay-.6)/1.2,0.,1.);p.x-=ju*lg*(1.15+bk);p.y*=1.-ju*lg*.42;p.z+=ju*lg*(.42-p.z*.35);p.xz=mat2(cos(a1.y),sin(a1.y),-sin(a1.y),cos(a1.y))*p.xz;n.xz=mat2(cos(a1.y),sin(a1.y),-sin(a1.y),cos(a1.y))*n.xz;} // in the air: legs straight back, the nose along the flight
+float up=(ju>0.?0.:a1.z)*smoothstep(-1.2,1.4,p.x)*smoothstep(1.1,.6,abs(p.y));p.z+=up*.45;p*=a1.x;float c=cos(a0.w),s=sin(a0.w);
 vN=normalize(vec3(n.x*c-n.y*s,n.x*s+n.y*c,n.z));vC=aP;vM=vec4(.10,.42,clamp(.45+.5*n.z+aP.z*.25,.25,1.),a1.w);vU=vec2(fract(a0.x*.37),0.);vK=10.;put(a0.xyz+vec3(p.x*c-p.y*s,p.x*s+p.y*c,p.z));}`;
 // wings of a dragonfly: clear skin, dark veins, a dark mark near the tip; a0: root and heading, a1: length, width, lift
 const WINGV=COM+`layout(location=0) in vec4 a0;layout(location=1) in vec4 a1;out vec2 vU;out vec3 vP;
@@ -479,7 +491,7 @@ function inst(k,w,h){const b=gl.createBuffer(),va=gl.createVertexArray(),e=w?she
 return{n:0,set(a,dyn){this.n=a.length/(k*4);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a instanceof Float32Array?a:new Float32Array(a),dyn?gl.DYNAMIC_DRAW:gl.STATIC_DRAW)},draw(mode,cnt,n){n=n==null?this.n:n;if(!n)return;gl.bindVertexArray(va);if(e)gl.drawElementsInstanced(gl.TRIANGLES,e.n,e.t,0,n);else gl.drawArraysInstanced(mode,0,cnt,n)}}}
 function mesh(w){const e=sheet(w,w,14),va=gl.createVertexArray();trash.push(()=>gl.deleteVertexArray(va));gl.bindVertexArray(va);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,e.b);gl.bindVertexArray(null);return()=>{gl.bindVertexArray(va);gl.drawElements(gl.TRIANGLES,e.n,e.t,0)}}
 const rayAll=mesh(Q.ray),RN=small?130:220,rayNear=mesh(RN);
-const I={reed:inst(2),grass:inst(2),weed:inst(2),pad:inst(2,40,7),petal:inst(2,PW,PH),stone:inst(2,SW,SH),mine:inst(2,SW,SH),duck:inst(2),flat:inst(2),lawn:inst(2),ell:inst(3,14,9),fish:inst(2),glow:inst(2),wing:inst(2)};
+const I={reed:inst(2),grass:inst(2),weed:inst(2),pad:inst(2,PA,7),petal:inst(2,PW,PH),stone:inst(2,SW,SH),mine:inst(2,SW,SH),duck:inst(2),flat:inst(2),lawn:inst(2),ell:inst(3,14,9),fish:inst(2),glow:inst(2),wing:inst(2)};
 // the meadow tile, once and for all ponds
 function tile(){const z=Q.tile,lvl=Math.log2(z)+1;TX.uLawn=tex(z,z,gl.RGBA8,gl.LINEAR_MIPMAP_LINEAR,gl.LINEAR,lvl);for(const w of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,w,gl.REPEAT);const an=gl.getExtension('EXT_texture_filter_anisotropic');if(an)gl.texParameterf(gl.TEXTURE_2D,an.TEXTURE_MAX_ANISOTROPY_EXT,4);
 const d=tex(z,z,gl.DEPTH_COMPONENT24,gl.NEAREST,gl.NEAREST),f=fbo([TX.uLawn],d),tp=P.tile;gl.viewport(0,0,z,z);gl.clearColor(.07,.11,.055,1);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
@@ -631,6 +643,7 @@ if(!rk||rk.u!==u)rk=rocks(u);if(rk.e)c.drawImage(rk.e,Math.round(X(rk.x)),Math.r
 const pad=(x,y,r,a)=>{c.fillStyle='rgba(0,0,0,.25)';c.beginPath();c.arc(X(x)-.3*u,Y(y)+.4*u,r*u,0,7);c.fill();c.fillStyle=ni?'#22382c':'#3f7a2c';c.beginPath();c.moveTo(X(x),Y(y));c.arc(X(x),Y(y),r*u,a+.25,a+6.03);c.fill();c.strokeStyle=ni?'#36503f':'#6da04a';c.lineWidth=Math.max(1,.1*u);for(let k=1;k<9;k++){const b=a+.25+k*.642;c.beginPath();c.moveTo(X(x),Y(y));c.lineTo(X(x)+Math.cos(b)*r*u*.9,Y(y)+Math.sin(b)*r*u*.9);c.stroke()}};
 for(const f of s.fish){c.save();c.translate(X(f[0]),Y(f[1]));c.rotate(f[2]);c.scale(f[3]/3.1,f[3]/3.1);c.fillStyle='rgba(20,30,22,.45)';c.beginPath();c.ellipse(0,0,2.4*u,.55*u,0,0,7);c.fill();c.beginPath();c.moveTo(-2*u,0);c.lineTo(-3.4*u,-.7*u);c.lineTo(-3.4*u,.7*u);c.fill();c.restore()}
 s.lil.forEach((l,k)=>{pad(l.x,l.y,need+.9,k*2.1);const o=Math.max(0,Math.min(1.2,l.show));for(let w=0;w<2;w++)for(let j=0;j<8;j++){const a=j*.785+w*.39,r=need*(.22+.75*o)*(w?.66:1)*u;c.save();c.translate(X(l.x),Y(l.y));c.rotate(a);c.fillStyle=w?'#fbeef0':'#efb7c8';c.beginPath();c.ellipse(r*.55,0,r*.5,r*.17+1,0,0,7);c.fill();c.restore()}c.fillStyle='#e9b52c';c.beginPath();c.arc(X(l.x),Y(l.y),need*.16*(1+.4*o)*u,0,7);c.fill()});
-for(const f of s.frogs3){pad(f[0],f[1],4.1,1);c.save();c.translate(X(f[0]),Y(f[1]));c.rotate(f[3]);const k=1.7*u,e=(x,y,a,b,q)=>{c.beginPath();c.ellipse(x*k,y*k,a*k,b*k,q||0,0,7);c.fill()};c.fillStyle='rgba(8,20,8,.55)';e(-.1,.12,1.6,.98);e(1.05,.1,.75,.65);c.fillStyle=ni?'#6f8f6c':'#a3c23c';for(const q of[-1,1]){e(-.5,q*.9,.85,.26,q*.55);e(-.4,q*1.3,.75,.16,-q*.1);e(.9,q*.95,.45,.13,q*.2)}e(-.1,0,1.4,.78);e(1.05,0,.6,.5);c.fillStyle=ni?'#97b392':'#dcea8e';e(-.1,0,1.3,.08);for(const q of[-1,1]){c.fillStyle=f[7]?'#f0bd3c':'#5f7d22';e(1,q*.52,.27,.27);if(f[7]){c.fillStyle='#111';e(1.02,q*.54,.13,.1)}}c.restore()}
+for(const q of s.leaves||[])pad(q[0]+.5,q[1]+.5,4.1,1);
+for(const f of s.frogs3){c.save();c.globalAlpha=f[2]<-.5?.55:1;c.translate(X(f[0]),Y(f[1]));c.rotate(f[3]);const k=1.7*u*(1+Math.max(0,f[2]-.6)*.05),e=(x,y,a,b,q)=>{c.beginPath();c.ellipse(x*k,y*k,a*k,b*k,q||0,0,7);c.fill()};c.fillStyle='rgba(8,20,8,.55)';e(-.1,.12,1.6,.98);e(1.05,.1,.75,.65);c.fillStyle=ni?'#6f8f6c':'#a3c23c';for(const q of[-1,1]){e(-.5,q*.9,.85,.26,q*.55);e(-.4,q*1.3,.75,.16,-q*.1);e(.9,q*.95,.45,.13,q*.2)}e(-.1,0,1.4,.78);e(1.05,0,.6,.5);c.fillStyle=ni?'#97b392':'#dcea8e';e(-.1,0,1.3,.08);for(const q of[-1,1]){c.fillStyle=f[7]?'#f0bd3c':'#5f7d22';e(1,q*.52,.27,.27);if(f[7]){c.fillStyle='#111';e(1.02,q*.54,.13,.1)}}c.restore()}
 if(s.drop[3]>.5&&s.drop[2]>=0&&s.drop[2]<1){c.strokeStyle='rgba(255,255,255,'+(1-s.drop[2])*.8+')';c.lineWidth=.35*u;c.beginPath();c.arc(X(s.drop[0]),Y(s.drop[1]),(1+s.drop[2]*4)*u,0,7);c.stroke()}}
 return{tier:-1,ready:()=>true,ripe:()=>true,bench:()=>99,free(){},splash:()=>false,level,mine,veil:()=>0,frame,small:true,bad:()=>0,shore}}

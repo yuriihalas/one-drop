@@ -33,7 +33,8 @@ kbd{font:inherit;font-size:12px;border:1px solid currentColor;opacity:.55;border
 .lv.blind::after{content:'★★'}
 #stars{margin:20px 0 8px;font-size:13px;color:#c3cdbf}
 #menu{position:fixed;inset:0;z-index:5;display:none;background:rgba(14,22,16,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);overflow:auto;padding:18px}
-#menu.on{display:block}
+#menu.on{display:block;animation:show .28s ease-out}@keyframes show{from{opacity:0}}@keyframes rise{from{opacity:0;transform:translateY(14px) scale(.985)}}
+button{transition:transform .16s cubic-bezier(.3,1.6,.5,1),filter .16s}button:active{transform:scale(.94)}@media (hover:hover){button:hover{filter:brightness(1.12)}}
 #menu>div{max-width:620px;margin:0 auto}
 #menu h3{margin:18px 0 8px;font-size:15px;font-weight:600}
 #menu h3 span{font-weight:400;color:#b4c0ae;margin-left:8px}
@@ -51,7 +52,8 @@ kbd{font:inherit;font-size:12px;border:1px solid currentColor;opacity:.55;border
 #fin b{display:block;font-weight:600;font-size:clamp(24px,5.4vw,48px);color:#fff}
 #fin span{font-size:clamp(14px,2.4vw,19px);color:#ffe2b0}
 #card{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(10,18,12,.22)}
-#card.on{display:flex}
+#card.on{display:flex;animation:show .3s ease-out}#card.on>*{animation:rise .5s cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion:reduce){#menu.on,#card.on,#card.on>*{animation:none}button{transition:none}}
 #stage:has(#card.on)~#bar{visibility:hidden}
 #card>div{max-width:400px;margin:16px;background:rgba(16,26,20,.72);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-radius:20px;padding:24px 26px;text-align:center}
 #card small{color:#c3cdbf;font-size:13px}
@@ -69,7 +71,8 @@ kbd{font:inherit;font-size:12px;border:1px solid currentColor;opacity:.55;border
 <div id="top"><b id="lvname"></b><button id="lang"></button><button id="ponds"></button><button id="snd"></button></div>
 <div id="bar"><div id="tell"><div id="msg"></div><div id="sub"></div></div><button id="listen"></button><button id="hint"></button><button id="again"></button><button id="next" class="go"></button></div>
 <div id="menu"><div><div id="mtop"><b id="mname"></b><button id="mclose"></button></div><div id="mbody"></div></div></div>
-<script src="water.js?v=2413P"></script>
+<script src="music.js?v=2512G"></script>
+<script src="water.js?v=2512F"></script>
 <script>
 //CORE>
 const N=120,STEPS=760,DAMP=0.9982,RB=10,DISP=0.07;
@@ -288,8 +291,9 @@ const SPEED=150,LAST=ORDER[ORDER.length-1];
 const MOODS=[{sun:[-.38,-.46,.9],tint:[1,1,1],amb:'day'},{sun:[.42,-.36,.95],tint:[1.05,1,.9],amb:'day'},{sun:[-.22,.46,.9],tint:[.8,.86,.95],cloudy:1,rain:1,ka:[.098,.066,.096],body:[.006,.013,.011],amb:'day'},{sun:[.6,.3,.68],tint:[1.05,.94,.83],ka:[.084,.058,.080],body:[.009,.020,.011],amb:'eve'},{sun:[-.33,.4,.8],tint:[1,1,1],night:1,amb:'night'}];
 let need=4,lvI=0,T=0.068,state='card',tries=0,marks=[],splash=null,hintLv=0,acc=0,last=performance.now(),size=600;
 let camK=0,camGoal=0,camDur=1.8,theta=0,side=0,finT=0,ringT=0,tscale=1,fin=0,finGoal=0,phase='',dropAt=null;
-let disp=[0,0,0,0,0,0],wasLit=[0,0,0,0,0,0],bursts=[],litOrder=[],closing=false;
+let disp=[0,0,0,0,0,0],dv=[0,0,0,0,0,0],wasLit=[0,0,0,0,0,0],bursts=[],litOrder=[],closing=false;
 let fly1=null,leap=null,leapT=0,fish=[],fishT=0,specks=[],fall=null,spray=[],dropT=-1,dropOn=0,foc=0,focGoal=0,fly=0,flyGoal=0,relanded=0;
+let lily=null,fol=0,folGoal=0; // the replay: after the splash the eye goes with the wave to the flower that opens first and watches it open
 // pond life: two or three fish glide under the surface, turn away from stone and shore, and dart off when a drop lands near them
 function seedFish(){fish=[];fry=[];const n=2+(lvI%2);let g2=0;while(fish.length<n&&g2++<500){const x=8+Math.random()*(N-16),y=8+Math.random()*(N-16);if(!blk[(y|0)*N+(x|0)]&&dep[(y|0)*N+(x|0)]>.5&&(!WA||WA.shore(x,y)>9))fish.push({x,y,a:Math.random()*6.283,v:2.2,s:.85+Math.random()*.4,ph:Math.random()*6,flee:0})}}
 // a shoal of fry: each keeps near its own place around the shoal, a little late and a little restless, and all of them bolt from a splash
@@ -338,15 +342,28 @@ const row=q.v>8?Math.min(1,(q.v-8)/14):0;for(const s of[-1,1]){leg([.62,s*.1,0],
 leg([.10,s*.12,0],[.45-row*.9,s*1.15,.22],.05);leg([.45-row*.9,s*1.15,.22],[.25-row*1.7,s*2.05,-.34],.036);leg([-.15,s*.12,0],[-.95,s*.75,.18],.05);leg([-.95,s*.75,.18],[-1.95,s*1.15,-.34],.036)}}}
 // a frog on its leaf: folded hind legs, bulging eyes, sides that move as it breathes; asleep the eyes are shut
 let FRG=[],WNG=[];
-function frog3(x,y,awake,now,k){const t=now/(awake?170:750)+k*2;FRG.push(x,y,hz(x,y)+.16,-.5+k*1.7,1.36,.035*Math.sin(t),awake?1:0,awake?1:0)}
-function seed(){seedFish();skaters=[];for(let g3=0;skaters.length<3+lvI%3&&g3<300;g3++){const x=12+Math.random()*96,y=12+Math.random()*96;if(!blk[(y|0)*N+(x|0)]&&WA&&WA.shore(x,y)>6&&!BUOYS.some(b=>Math.hypot(b[0]-x,b[1]-y)<12)){const a=Math.random()*6.28;skaters.push({x,y,a,ta:a,v:0,w:Math.random()*2})}}trains=[];specks=[];let g2=0;while(specks.length<64&&g2++<4000){const x=2+Math.random()*(N-4),y=2+Math.random()*(N-4);if(!blk[(y|0)*N+(x|0)])specks.push({x,y,hx:x,hy:y,k:specks.length<6?4:6,r:Math.random()*6.28,s:specks.length<6?.48+Math.random()*.35:.06+Math.random()*.08,q:Math.random()})}}
+let hop=null; // a frog woken by the wave: it looks up, turns to the water, crouches, leaps, and then only its eyes stand above the surface
+function hopTo(k){const[x,y]=QS[k];for(const sh of[11,4])for(const d of[13,11,15,9.5])for(let j=0;j<16;j++){const a=-.5+k*1.7+(j&1?1:-1)*Math.ceil(j/2)*.39,X=x+Math.cos(a)*d,Y=y+Math.sin(a)*d;if(X<5||Y<5||X>N-5||Y>N-5||WA&&WA.shore(X,Y)<sh)continue;let ok=!BUOYS.some(b=>Math.hypot(b[0]-X,b[1]-Y)<8)&&!QS.some((b,i)=>i!==k&&Math.hypot(b[0]-X,b[1]-Y)<8);for(let t=.3;t<=1.15&&ok;t+=.08)if(blk[((y+(Y-y)*t)|0)*N+((x+(X-x)*t)|0)])ok=false;if(ok){hop={k,t:0,x,y,X,Y,a,wet:0};return}}}
+function frog3(x,y,awake,now,k,dt){const near=Math.min(1,(MQ[k]||0)/(LV.Tq||1)),bl=Math.sin(now/1000*.9+k*2.4)>.985?0:1,a0=-.5+k*1.7; // asleep; the higher the wave beside it, the wider it opens its eyes
+if(!hop||hop.k!==k){const op=awake?bl:near<.4?0:(near-.4)*.9;FRG.push(x,y,hz(x,y)+.16,a0+.05*Math.sin(now/3700+k),1.36,.035*Math.sin(now/(awake?170:750)+k*2),awake?.95:.25*op,op);return}
+const h=hop;h.t+=dt;const t=h.t,f=(t-.95)/.46,sm=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)},a=a0+Math.atan2(Math.sin(h.a-a0),Math.cos(h.a-a0))*sm((t-.35)/.35);
+if(f<0){FRG.push(x,y,hz(x,y)+.16-.10*sm((t-.72)/.2),a,1.36,.035*Math.sin(now/170),.95*sm(t/.3)*(1-sm((t-.7)/.2)),1);return}
+const X=h.x+(h.X-h.x)*Math.min(1,f)+.5,Y=h.y+(h.Y-h.y)*Math.min(1,f)+.5;
+if(f<1){FRG.push(X,Y,hz(x,y)+.16+17*f*(1-f)-.7*f,a,1.36,.75*(1-2*f),1+sm(f/.22)*(1-.3*f),1);return}
+if(!h.wet){h.wet=1;trains.push({x:X,y:Y,t:0,a:.24});plop(h.X);for(let j=0;j<16;j++){const e=Math.random()*6.283,v=3+Math.random()*7;spray.push({x:X+Math.cos(e)*1.2,y:Y+Math.sin(e)*1.2,z:.6,vx:Math.cos(e)*v+Math.cos(a)*2,vy:Math.sin(e)*v+Math.sin(a)*2,vz:7+Math.random()*9,r:.09+.17*Math.random(),t:0,done:0})}}
+const u=t-1.41,up=sm((u-.9)/.8);FRG.push(X+Math.cos(a)*2.2*sm(u/1.4),Y+Math.sin(a)*2.2*sm(u/1.4),hz(X,Y)-3.4*sm(u/.25)*(1-up)-1.18*up+.05*Math.sin(now/600)*up,a,1.36,.16*up,1+.9*(1-.45*up),bl)}
+function seed(){seedFish();skaters=[];for(let g3=0;skaters.length<3+lvI%3&&g3<300;g3++){const x=12+Math.random()*96,y=12+Math.random()*96;if(!blk[(y|0)*N+(x|0)]&&WA&&WA.shore(x,y)>6&&!BUOYS.concat(QS).some(b=>Math.hypot(b[0]-x,b[1]-y)<12)){const a=Math.random()*6.28;skaters.push({x,y,a,ta:a,v:0,w:Math.random()*2})}}trains=[];specks=[];let g2=0;while(specks.length<64&&g2++<4000){const x=2+Math.random()*(N-4),y=2+Math.random()*(N-4);if(!blk[(y|0)*N+(x|0)])specks.push({x,y,hx:x,hy:y,k:specks.length<6?4:6,r:Math.random()*6.28,s:specks.length<6?.48+Math.random()*.35:.06+Math.random()*.08,q:Math.random()})}}
 let hover=null,isDown=false,tt=null,ttKey='',lastRes=null,stars=0,lastJ=null;
 const PITCH={466.16:'#ff8fc0',440:'#ffd95a',392:'#6fc3ff',311.13:'#c79bff',261.63:'#ff7b6b',293.66:'#5fe0d0',329.63:'#8fe08a',349.23:'#ffab5e'};
-function note(f,t0){tone(f,t0||0,1.2,0.13);tone(f*2,t0||0,0.6,0.03)}
+function note(f,t0,p){if(!mus('note',Math.round(69+12*Math.log2(f/440)),p||0,t0||0)){tone(f,t0||0,1.2,0.13);tone(f*2,t0||0,0.6,0.03)}}
 function listen(){const t=LEVELS[lvI].tune;if(!t)return;t.f.forEach((f,i)=>note(f,t.on[i]*t.unit/SPEED))}
 let firstSet=new Set((store.get('pleso-first')||'').split(',').filter(Boolean).map(Number)),blindSet=new Set((store.get('pleso-blind')||'').split(',').filter(Boolean).map(Number)); // blind: on the first try and without a single echo
 let doneSet=new Set((store.get('pleso-done2')||'').split(',').filter(Boolean).map(Number));
-let muted=store.get('pleso-mute')==='1',AC=null;
+let muted=store.get('pleso-mute')==='1',nomus=store.get('pleso-nomusic')==='1',AC=null;
+// the orchestra lives in music.js; without it the game keeps its plain voices. mus: an answer to an action, true if it was played
+const MU=typeof Music==='undefined'?null:Music,mus=(n,...a)=>!!(MU&&au()&&MU.act(n,...a)),px2=x=>(x-60)/75;
+if(MU&&!muted)setTimeout(()=>{if(!muted)MU.ready()},2500); // the instruments are computed before the first touch, on the second thread
+setInterval(()=>{if(!MU||!AC||muted||AC.state!=='running'||document.hidden)return;const m=moodOf(lvI);MU.mood(m.night?'night':m.rain?'rain':m.amb==='eve'?'eve':m.sun[0]>0?'gold':'day');const q=nomus||!!LV.tune;if(q!==MU.q){MU.q=q;MU.quiet(q)}MU.low(state==='run'||state==='fall'?.35:1);MU.tick()},140);
 function au(){if(muted)return null;if(!AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AC=new C();wire(AC)}if(AC.state==='suspended'&&!document.hidden)AC.resume();return AC}
 document.addEventListener('visibilitychange',()=>{if(AC)document.hidden?AC.suspend():muted||AC.resume()});
 // one road out for every sound: a dry one, and one through the open air of a meadow (a short, dark echo); a limiter guards the ear
@@ -354,7 +371,7 @@ let OUT=null,AIR=null,HISS=null,bed=null;
 function wire(a){const lim=a.createDynamicsCompressor();lim.threshold.value=-10;lim.ratio.value=8;lim.connect(a.destination);OUT=a.createGain();OUT.gain.value=1.5;OUT.connect(lim);
 const R=a.sampleRate,ir=a.createBuffer(2,R*1.6,R);for(let c=0;c<2;c++){const d=ir.getChannelData(c);let lp=0;for(let i=0;i<d.length;i++){const t=i/R;lp+=(Math.random()*2-1-lp)*Math.max(.06,.5-t*.6);d[i]=lp*Math.exp(-t*4.2)*(t<.012?t/.012:1)}}
 const cv=a.createConvolver();cv.buffer=ir;AIR=a.createGain();AIR.gain.value=.55;AIR.connect(cv);cv.connect(OUT);
-HISS=a.createBuffer(1,R*4,R);const h=HISS.getChannelData(0);for(let i=0;i<h.length;i++)h[i]=Math.random()*2-1;bed=null}
+HISS=a.createBuffer(1,R*4,R);const h=HISS.getChannelData(0);for(let i=0;i<h.length;i++)h[i]=Math.random()*2-1;bed=null;if(MU){MU.init(a,OUT,{weak:WA&&WA.tier<0||(navigator.hardwareConcurrency||8)<4});MU.q=null}}
 // a voice: pitch and loudness drawn as [seconds, value] points; pan -1..1, air 0..1
 function voice(f,g2,o={}){const a=au();if(!a)return;const t=a.currentTime+(o.at||0),s=a.createOscillator(),v=a.createGain(),p=a.createStereoPanner(),end=g2[g2.length-1][0];s.type=o.type||'sine';f.forEach(([x,y],i)=>i?s.frequency.exponentialRampToValueAtTime(y,t+x):s.frequency.setValueAtTime(y,t));
 v.gain.setValueAtTime(1e-4,t);g2.forEach(([x,y])=>v.gain.exponentialRampToValueAtTime(Math.max(1e-4,y),t+Math.max(.001,x)));p.pan.value=Math.max(-1,Math.min(1,o.pan||0));s.connect(v);v.connect(p);p.connect(OUT);if(o.air){const e=a.createGain();e.gain.value=o.air;p.connect(e);e.connect(AIR)}s.start(t);s.stop(t+end+.05)}
@@ -383,10 +400,10 @@ else for(let k=0;k<11;k++){const f=5200-k*160;voice([[0,f],[.03,f*.82]],[[.006,v
 // the same drop slowed down for the replay: lower, longer, with the rush of the crown and the late ring of the last bead
 function plopSlow(){hiss('lowpass',[[0,300],[.35,1500],[1.1,260]],.6,[[.05,.05],[.4,.035],[1.3,1e-4]],{air:.6});voice([[0,150],[.45,92]],[[.03,.22],[.3,.12],[.75,1e-4]],{air:.4});voice([[0,300],[.5,392]],[[.01,.11],[.16,.05],[.6,1e-4]],{at:.33,air:.9})}
 // a lily opens: a struck glass bowl, a little of it from every side
-function chime(k){const f=NOTES[k%4],p=BUOYS[litOrder[k]]?panOf(BUOYS[litOrder[k]][0]):0;voice([[0,f]],[[.006,.10],[.35,.045],[1.9,1e-4]],{pan:p,air:.9});voice([[0,f*2.76]],[[.004,.022],[.5,1e-4]],{pan:p,air:.6});voice([[0,f*2]],[[.01,.022],[1.1,1e-4]],{pan:p,air:.9})}
+function chime(k){if(mus('open',k,BUOYS[litOrder[k]]?px2(BUOYS[litOrder[k]][0]):0))return;const f=NOTES[k%4],p=BUOYS[litOrder[k]]?panOf(BUOYS[litOrder[k]][0]):0;voice([[0,f]],[[.006,.10],[.35,.045],[1.9,1e-4]],{pan:p,air:.9});voice([[0,f*2.76]],[[.004,.022],[.5,1e-4]],{pan:p,air:.6});voice([[0,f*2]],[[.01,.022],[1.1,1e-4]],{pan:p,air:.9})}
 // under the last view: one slow chord that breathes in and out
-function dusk(){[130.81,196,261.63,329.63,392].forEach((f,i)=>{voice([[0,f*.998]],[[2.4,.022/(1+i*.35)],[5,.014/(1+i*.35)],[9,1e-4]],{at:i*.22,pan:-.5,air:.9});voice([[0,f*1.003]],[[2.8,.018/(1+i*.35)],[5.5,.012/(1+i*.35)],[9.5,1e-4]],{at:i*.22,pan:.5,air:.9})})}
-function sndLabel(){const b=$('snd'),t=muted?tr('Звук вимкнено','Sound off'):tr('Звук увімкнено','Sound on');b.title=t;b.setAttribute('aria-label',t);b.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/>'+(muted?'<path d="M16 9.5l5 5M21 9.5l-5 5"/>':'<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>')+'</svg>'}
+function dusk(){if(MU&&!nomus)return;[130.81,196,261.63,329.63,392].forEach((f,i)=>{voice([[0,f*.998]],[[2.4,.022/(1+i*.35)],[5,.014/(1+i*.35)],[9,1e-4]],{at:i*.22,pan:-.5,air:.9});voice([[0,f*1.003]],[[2.8,.018/(1+i*.35)],[5.5,.012/(1+i*.35)],[9.5,1e-4]],{at:i*.22,pan:.5,air:.9})})}
+function sndLabel(){const b=$('snd'),t=muted?tr('Звук вимкнено','Sound off'):nomus?tr('Лише звуки ставка, без музики','Sounds of the pond, no music'):tr('Музика і звуки','Music and sounds');b.title=t;b.setAttribute('aria-label',t);b.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(muted||nomus?'<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/>'+(muted?'<path d="M16 9.5l5 5M21 9.5l-5 5"/>':'<path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>'):'<path d="M9 17.5V6l10-2.2v11.4"/><circle cx="6.6" cy="17.5" r="2.4"/><circle cx="16.6" cy="15.2" r="2.4"/>')+'</svg>'}
 // the pond is a square inside the window; the meadow around it fills the rest. ox, oy: its corner on the overlay, in pixels
 let ox=0,oy=0,qual=1,reQ=0,WA=null; // reQ: the sharpness changes before the next picture is drawn; after it the screen would blink black
 // from above the wave is drawn a little taller than life, so that it can be read; close to the water it is its own size
@@ -453,13 +470,13 @@ need=2.2+3.4*Math.sqrt(L.T/.18);if(WA){WA.level(L,{need,mood:moodOf(lvI),seed:lv
 $('listen').style.display=$('clisten').style.display=L.tune?'inline-block':'none';
 seed();reset();if(L.nocard){state='idle';card.classList.remove('on');idleText()}else{state='card';card.classList.add('on')}}
 function paintRocks(){if(WA)WA.mine(STONE)}
-function begin(){if(state!=='card')return;if(AUTO[lvI]!=null&&!doneSet.has(lvI))auto={t:0,k:0};card.classList.remove('on');state='idle';idleText()}
+function begin(){if(state!=='card')return;if(AUTO[lvI]!=null&&!doneSet.has(lvI))auto={t:0,k:0};card.classList.remove('on');state='idle';idleText();if(!LV.tune)mus('start')}
 function idleText(){const L=LEVELS[lvI];subText();
 if(L.tune){say(matchMedia('(pointer:coarse)').matches?tr('Хвиля має торкнутися латать у порядку мелодії. Ведіть пальцем по воді й відпустіть, коли рамка вгорі стане зеленою.','The wave must touch the lilies in the order of the melody. Slide a finger over the water and let go when the frame above turns green.'):tr('Хвиля має торкнутися латать у порядку мелодії. Ведіть мишею по воді й клацніть, коли рамка вгорі стане зеленою.','The wave must touch the lilies in the order of the melody. Move the mouse over the water and click when the frame above turns green.'));return}
 if(L.drops===2){say(plan?tr('Відсотки — робота першої краплі. Торкніться латаття: луна покаже, звідки друга додасть решту. Першу можна прибрати дотиком.','The numbers are what the first drop does alone. Tap a lily: its echo shows where the second one adds the rest. Tap the first drop to take it back.'):tr('Поставте дві краплі. Де хвилі зустрінуться одночасно, там вода підніметься вдвічі вище.','Place two drops. Where their waves meet at the same moment, the water rises twice as high.'));return}
 if(STONE){say(tr('Спершу пересуньте свій камінь: за ним буде тиша. Потім киньте краплю.','First move your stone: the water behind it stays calm. Then place the drop.'));return}
 say(lvI===0&&!tries?tr('Торкніться води біля латаття: упаде крапля, і хвиля його розкриє.','Tap the water near the lily: a drop falls, and its wave opens the flower.'):tr('Одна крапля має розкрити всі латаття до пунктирного кола. Не знаєте, звідки? Торкніться латаття: луна покаже.','One drop must open every lily up to its dotted circle. Not sure where from? Tap a lily: the echo will show you.'))}
-function reset(){const w=state==='done'?why:null;simReset();if(state!=='card')state='idle';splash=null;fall=null;spray=[];plan=null;why=null;wasLit=[0,0,0,0,0,0];bursts=[];litOrder=[];closing=false;phase='';camGoal=0;camDur=0.7;finGoal=0;tscale=1;dropAt=null;dropOn=0;dropT=-1;focGoal=0;foc=0;flyGoal=0;fly=0;leap=null;leapT=0;lastRes=null;lastJ=null;
+function reset(){const w=state==='done'?why:null;simReset();if(state!=='card')state='idle';splash=null;fall=null;spray=[];plan=null;why=null;wasLit=[0,0,0,0,0,0];bursts=[];litOrder=[];closing=false;phase='';camGoal=0;camDur=0.7;finGoal=0;tscale=1;dropAt=null;dropOn=0;dropT=-1;focGoal=0;foc=0;flyGoal=0;fly=0;lily=null;fol=folGoal=0;hop=null;leap=null;leapT=0;lastRes=null;lastJ=null;
 stage.classList.remove('fin');finEl.classList.remove('on');$('rep').classList.remove('on');$('next').style.display='none';if(state==='idle'){idleText();const h=tries>=7?3:tries>=5?2:tries>=3?1:0;if(h>hintLv)hintLv=h;if(hintLv)showHint();else if(w&&!LV.tune)echoGo({x:w.x,y:w.y,k:w.k,q:w.q},1)}}
 // Hints lead, each a step further: 1 all the echoes, 2 the winning water itself, 3 the exact spots; taps near a marked spot land on it.
 function showHint(){const L=LEVELS[lvI];
@@ -504,12 +521,13 @@ function secondBest(){const p=plan&&plan[0];if(!p)return null;if(Math.hypot(p[0]
 function snap(x,y){if(hintLv<2||LV.tune&&hintLv<3)return[x,y];const c=LV.drops===2?(plan?(hintLv>=3?[secondBest()]:[]):[LV.best,LV.best2]):hintLv>=3?[LV.best]:[];for(const b of c)if(b&&Math.hypot(b[0]-x,b[1]-y)<6)return b.slice();return[x,y]}
 // the same for the bright water: a touch just beside it counts as a touch on it
 function toBright(x,y){if(hintLv>1||!common||!common.n||echoes.length<BUOYS.length+QS.length||x<0||y<0||x>=N||y>=N||common.F[y*N+x]>=1)return[x,y];let b=[x,y],bd=4.6;for(let j=-4;j<=4;j++)for(let i=-4;i<=4;i++){const X=x+i,Y=y+j,d=Math.hypot(i,j);if(X>0&&Y>0&&X<N&&Y<N&&d<bd&&common.F[Y*N+X]>=1){bd=d;b=[X,Y]}}return b}
-function startFall(x,y){fall={x,y,t:0};state='fall';say(tr('Крапля падає…','The drop is falling…'))}
-function drop(x,y){fall=null;spray=[];dropAt=[x,y];dropT=0;dropOn=1;drops=plan&&plan[1]?plan:[[x,y]];plan=null;dropAll();for(const[a,b]of drops)trains.push({x:a+.5,y:b+.5,t:0,a:.34});if(drops[1])for(let k=0;k<12;k++){const a=Math.random()*6.28,v=4+Math.random()*7;spray.push({x:drops[1][0]+.5+Math.cos(a)*2,y:drops[1][1]+.5+Math.sin(a)*2,z:1.5,vx:Math.cos(a)*v,vy:Math.sin(a)*v,vz:7+Math.random()*9,r:.12+.22*Math.random(),t:0,done:0})}state='run';tries++;subText();for(const[a,b]of drops)marks.push({x:a,y:b,s:-1});splash={x,y,t:0};lastRes=null;say(tr('Хвиля йде… Торкніться, щоб пришвидшити.','The wave is on its way… Tap to speed it up.'));for(const[a]of drops)plop(a)}
+function startFall(x,y){if(!LV.tune)mus('fall',px2(x));fall={x,y,t:0};state='fall';say(tr('Крапля падає…','The drop is falling…'))}
+function drop(x,y){rose=[0,0,0,0,0,0];if(!LV.tune)mus('drop',px2(x));fall=null;spray=[];dropAt=[x,y];dropT=0;dropOn=1;drops=plan&&plan[1]?plan:[[x,y]];plan=null;dropAll();for(const[a,b]of drops)trains.push({x:a+.5,y:b+.5,t:0,a:.34});for(const[a,b]of drops)for(let k=0;k<(drops[1]?12:22);k++){const a2=k/11*Math.PI+(Math.random()-.5)*.4,v=k%2?3.5+Math.random()*2.5:6+Math.random()*4;spray.push({x:a+.5+Math.cos(a2)*1.6,y:b+.5+Math.sin(a2)*1.6,z:1.2,vx:Math.cos(a2)*v,vy:Math.sin(a2)*v,vz:(k%2?12:7)+Math.random()*5,r:.09+.15*Math.random(),t:0,done:0})}state='run';tries++;subText();for(const[a,b]of drops)marks.push({x:a,y:b,s:-1});splash={x,y,t:0};lastRes=null;say(tr('Хвиля йде… Торкніться, щоб пришвидшити.','The wave is on its way… Tap to speed it up.'));for(const[a]of drops)plop(a)}
 function ring(x,y,amp){trains.push({x:x+.5,y:y+.5,t:0,a:amp*.4});for(let j=-6;j<=6;j++)for(let i=-6;i<=6;i++){const X=x+i,Y=y+j;if(X<1||Y<1||X>=N-1||Y>=N-1||blk[Y*N+X])continue;const v=-amp*Math.exp(-(i*i+j*j)/6);U[Y*N+X]+=v;P[Y*N+X]+=v}}
 function dropAll(){for(const[x,y]of drops)simDrop(x,y)}
 function score(){if(!marks.length)return;let v;if(LV.tune){const j=judge();v=j.ok?1:Math.max(0.2,0.95-j.err/70)}else v=woke()?0.5:Math.min(...MX)/T;for(const m of marks.slice(-drops.length))m.s=v}
-function win(){state='win';$('sub').textContent='';phase='A';finT=0;ringT=-1;theta=0;pickSide();win.n=0;score();doneSet.add(lvI);store.set('pleso-done2',[...doneSet].join(','));paintLv();
+let rose=[0,0,0,0,0,0]; // how many steps the wave under each lily has climbed; every step is a note
+function win(){state='win';if(!LV.tune)mus('win');else if(!nomus)setTimeout(()=>state==='win'&&mus('win'),1500);$('sub').textContent='';phase='A';finT=0;ringT=-1;theta=0;pickSide();win.n=0;lily=LV.tune||!litOrder.length?null:BUOYS[litOrder[0]];fol=folGoal=0;score();doneSet.add(lvI);store.set('pleso-done2',[...doneSet].join(','));paintLv();
 const n=BUOYS.length;if(tries===1&&!hintLv){firstSet.add(lvI);store.set('pleso-first',[...firstSet].join(','));if(!LV.tune&&!echoes.length){blindSet.add(lvI);store.set('pleso-blind',[...blindSet].join(','))}}
 $('fint').textContent=n===1?tr('Латаття розкрилося','The lily has opened'):n===2?tr('Обидва розкрилися','Both have opened'):n===3?tr('Усі три розкрилися','All three have opened'):n===4?tr('Усі чотири розкрилися','All four have opened'):tr('Усі латаття розкрилися','All the lilies have opened');
 $('fins').textContent=tries===1&&!hintLv?(echoes.length||LV.tune?tr('з першої спроби ★','on the first try ★'):tr('з першої спроби, без луни ★★','on the first try, without an echo ★★')):tr('спроба № ','try no. ')+tries;if(lvI===LAST&&!LV.tune){$('fint').textContent=ORDER.length===70?tr('Усі сімдесят ставків','All seventy ponds'):tr('Усі ставки','All the ponds');$('fins').textContent=tr('плесо засинає','the water falls asleep')}
@@ -540,7 +558,7 @@ function rings(d,from,K){const P=Array.from({length:7},()=>new Path2D());for(let
 const ECOL=['255,214,107','120,214,255','255,150,205','180,240,130','205,170,255','255,175,115'],QCOL='255,96,80',AUTO={1:1,50:1,60:1};
 let echoes=[],auto=null,plan=null,drops=[[60,60]],why=null,dragS=false,dragBad=false,misses=0;
 function echoAt(x,y){let b=null,bd=7.5;BUOYS.forEach((p,k)=>{const d=Math.hypot(p[0]-x,p[1]-y);if(d<bd){bd=d;b={x:p[0],y:p[1],k,q:0}}});QS.forEach((p,k)=>{const d=Math.hypot(p[0]-x,p[1]-y);if(d<bd){bd=d;b={x:p[0],y:p[1],k,q:1}}});return b}
-function echoGo(b,miss){const old=echoes.some(e=>e.k===b.k&&e.q===b.q);if(old&&!miss)return;if(!old){common=null;echoes.push({...b,run:echoNew(b.x,b.y),tt:travel(b.x,b.y),age:0});subText()}
+function echoGo(b,miss){if(!miss&&!LV.tune)mus('echo',b.k,px2(b.x));const old=echoes.some(e=>e.k===b.k&&e.q===b.q);if(old&&!miss)return;if(!old){common=null;echoes.push({...b,run:echoNew(b.x,b.y),tt:travel(b.x,b.y),age:0});subText()}
 if(miss){say(b.q&&STONE?tr('Червона вода будить жабку, і ваша крапля впала в неї. Пересуньте камінь так, щоб він затулив жабку.','The red water wakes the frog, and your drop fell in it. Move the stone so that it shields the frog.'):b.q?tr('Ваша крапля впала в червону воду: звідти хвиля будить жабку. Киньте поза червоною.','Your drop fell in the red water: from there the wave wakes the frog. Drop outside the red.'):LV.drops===2?tr('Цьому лататтю забракло хвилі. Кільця навколо нього — рівні відстані: поставте обидві краплі на одне кільце.','This lily was short of water. The rings around it are equal distances: put both drops on the same ring.'):tr('Ваша крапля впала поза кольоровою водою. Киньте в кольорову: звідти це латаття розкриється.','Your drop fell outside the coloured water. Drop inside it: from there this lily opens.'));return}
 say(b.q?tr('Луна від жабки: червона вода — місця, звідки крапля її розбудить.','The frog’s echo: from the red water a drop would wake it.'):LEVELS[lvI].drops===2?tr('Поставте дві краплі на одне кільце: їхні хвилі дійдуть до латаття одночасно і складуться.','Put two drops on the same ring: their waves reach the lily at the same moment and add up.'):tr('Луна від латаття: з кольорової води крапля його розкриє. Де зони всіх латать перетнуться, туди й кидайте.','The lily’s echo: a drop in the coloured water opens it. Where the zones of all the lilies overlap is the place.'))}
 function echoRedo(){common=null;for(const e of echoes){e.memo=null;e.m2=e.pk?new Float32Array(N*N):null;e.run=echoNew(e.x,e.y);e.tt=travel(e.x,e.y);e.img=null;e.path=null;e.age=0}}
@@ -670,12 +688,13 @@ g.fillStyle='rgba(255,236,180,'+(0.35*(1-a)*(1-a))+')';g.beginPath();g.arc((b.x+
 const ease=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 // after a win the eye comes down to the water; it takes the side from which reeds and stones do not hide the drop, and does not go round without a need
 function pickSide(){side=0;const[a,b]=[dropAt[0]+.5,dropAt[1]+.5];let m=1e9;for(let i=0;i<=40;i++){const s=(i%2?1:-1)*Math.ceil(i/2)*.15;let v=Math.abs(s)*.12;for(const q of[.35,.5,.65])v+=WA.veil(a+25.4*Math.sin(s+q),b+25.4*Math.cos(s+q),14.2,a,b);if(v<m){m=v;side=s}}return m}
+const eyeAt=()=>{if(!dropAt)return[60,60];const k=lily?ease(fol):0;return[dropAt[0]+.5+((lily?lily[0]:0)-dropAt[0])*k,dropAt[1]+.5+((lily?lily[1]:0)-dropAt[1])*k]};
 function camera(){const k=ease(camK),el=(90-75*k)*Math.PI/180,d=Math.exp(Math.log(600)*(1-k)+Math.log(104)*k),ex=60+12*k,th=theta*Math.min(1,k*3)+side*ease(Math.min(1,Math.max(0,k*1.15-.15)));
-const f=ease(foc),fx=dropAt?dropAt[0]+.5:60,fy=dropAt?dropAt[1]+.5:60,el2=el+f*0.25,d2=d*(1-0.72*f);
-const tg=[60+(fx-60)*f,60-3*k+(fy-60+3*k)*f,0],cp=[tg[0]+d2*Math.cos(el2)*Math.sin(th),tg[1]+d2*Math.cos(el2)*Math.cos(th),d2*Math.sin(el2)];
+const f=ease(foc),[fx,fy]=eyeAt(),fo=ease(fol),el2=el+f*(.25+.22*fo),d2=d*(1-0.72*f);
+const tg=[60+(fx-60)*f,60-3*k+(fy-60+3*k)*f,1.3*f*fo],cp=[tg[0]+d2*Math.cos(el2)*Math.sin(th),tg[1]+d2*Math.cos(el2)*Math.cos(th),d2*Math.sin(el2)];
 const w=Math.min(1,k*5),up=[0,-(1-w),w],ul=Math.hypot(up[1],up[2]);
 const r=glc.width/innerWidth,od=ov.width/innerWidth,h0=size/od/2,h1=Math.min(innerHeight*.62,Math.max(h0,innerWidth*.5)),m2=Math.min(1,k*1.4);
-return{cp,ct:tg,up:[0,up[1]/ul,up[2]/ul],f:d2/(ex*(1-0.80*f)),cx:((ox/od+h0)*(1-m2)+innerWidth/2*m2)*r,cy:((oy/od+h0)*(1-m2)+innerHeight/2*m2)*r,half:(h0*(1-m2)+h1*m2)*r}}
+return{cp,ct:tg,up:[0,up[1]/ul,up[2]/ul],f:d2/(ex*(1-(.80+.045*fo)*f)),cx:((ox/od+h0)*(1-m2)+innerWidth/2*m2)*r,cy:((oy/od+h0)*(1-m2)+innerHeight/2*m2)*r,half:(h0*(1-m2)+h1*m2)*r}}
 function steps(dt,limit){acc+=dt*SPEED*tscale;const t0=performance.now();let n=0;while(acc>=1&&(!limit||STEP<STEPS)&&n<(tscale>1?48:18)&&(n%4||performance.now()-t0<12)){simTick();acc-=1;n++}if(acc>3)acc=0}
 function finale(dt,now){finT+=dt;
 if(phase==='A'){tscale=Math.max(0.14,1-finT/0.3*0.86);steps(dt);const n=Math.floor(finT/0.28);if(n>win.n&&win.n<BUOYS.length){const b=BUOYS[litOrder[win.n]??win.n];bursts.push({x:b[0],y:b[1],t:0});win.n++}
@@ -685,7 +704,7 @@ if(finT>2.1){simReset();wasLit=[0,0,0,0,0,0];litOrder=[];closing=false;phase='C0
 // the replay: the camera dives to the spot, the drop falls in slow motion, the splash plays, then the camera rises again
 else if(phase==='C0'){theta+=dt*0.1;if(finT>0.75)dropT=Math.min(0,dropT+dt*0.8);if(dropT>=0){dropAll();plopSlow();phase='C';finT=0;tscale=0.05}}
 else if(phase==='C'){theta+=dt*0.1;dropT+=dt*0.8;if(dropT>1.33&&!relanded){relanded=1;ring(dropAt[0],dropAt[1],0.22);bubble(620,.07,.02,0,.8)}
-if(dropT>1.5){focGoal=0;tscale=Math.min(LV.tune?1:0.5,tscale+dt*0.6)}if(dropT>2.6)dropOn=0;steps(dt,true);if(dropT>1.5&&(MX.every(v=>v>=T)||STEP>=STEPS)){phase='D';finT=0;finGoal=1;flyGoal=1;dropOn=0;focGoal=0;dusk();$('rep').classList.remove('on')}}
+const lk=lily?BUOYS.indexOf(lily):-1,seenIt=lk<0||wasLit[lk]&&now-wasLit[lk]>2600;if(dropT>1.25&&lily)folGoal=1;if(dropT>1.5){if(seenIt)focGoal=0;tscale=Math.min(LV.tune?1:lily&&fol<.8?.13:0.5,tscale+dt*0.6)}if(dropT>2.6)dropOn=0;steps(dt,true);if(dropT>1.5&&(seenIt&&MX.every(v=>v>=T)||STEP>=STEPS&&(seenIt||!wasLit[lk]))){phase='D';finT=0;finGoal=1;flyGoal=1;dropOn=0;focGoal=0;dusk();$('rep').classList.remove('on')}}
 else{theta+=dt*0.11;tscale=finT<1.3?0.12:Math.min(0.5,0.12+(finT-1.3)*0.3);steps(dt);
 if(ringT<0&&finT>0.5){BUOYS.forEach(([x,y])=>ring(x,y,0.22));ringT=finT}
 if(ringT>0&&finT-ringT>2.4){const b=BUOYS[Math.floor(Math.random()*BUOYS.length)];ring(b[0],b[1],0.2);ringT=finT}
@@ -696,11 +715,11 @@ if(leap){leap.t+=dt/1.1;if(leap.t>=1){ring(Math.round(leap.x+leap.dx*16),Math.ro
 // everything that moves is gathered here once a frame and handed to water.js
 let slow=0,seen=0;
 function picture(now,dt){if(reQ){reQ=0;resize()}EL=[];FRG=[];WNG=[];const live=dt*(state==='win'?Math.min(1,tscale*1.6):1),FL=[],GL=[],night=moodOf(lvI).night;
-swim(live);skate(live);if(!night){dragon(live,now);if(!moodOf(lvI).rain)flutter(live,now)}QS.forEach(([x,y],k)=>frog3(x+.5,y+.5,state==='done'&&MQ[k]>=LV.Tq,now,k));
+swim(live);skate(live);if(!night){dragon(live,now);if(!moodOf(lvI).rain)flutter(live,now)}QS.forEach(([x,y],k)=>frog3(x+.5,y+.5,state==='done'&&MQ[k]>=LV.Tq,now,k,live));
 for(const q of trains)q.t+=dt*(state==='win'?Math.min(1,tscale*2):Math.min(2,tscale));trains=trains.filter(q=>q.t<4.5);
 if(moodOf(lvI).rain&&state!=='win'){rainT-=dt;if(rainT<0){rainT=.35+Math.random()*1.1;const x=6+Math.random()*108,y=6+Math.random()*108;if(!blk[(y|0)*N+(x|0)]&&trains.length<10){trains.push({x,y,t:0,a:.05});plink(x,.012)}}}
 for(const q of specks){const i=(q.y|0)*N+(q.x|0);if(!blk[i]&&!blk[i+1]&&!blk[i-1]&&!blk[i+N]&&!blk[i-N]){q.x-=(U[i+1]-U[i-1])*9;q.y-=(U[i+N]-U[i-N])*9}q.hx+=Math.sin(now/9000+q.q*6)*dt*.25;q.hy+=Math.cos(now/11000+q.q*9)*dt*.2;q.x+=(q.hx-q.x)*.012;q.y+=(q.hy-q.y)*.012;if(blk[(q.y|0)*N+(q.x|0)]||q.x<2||q.y<2||q.x>N-2||q.y>N-2){q.hx+=(60-q.hx)*.02;q.hy+=(60-q.hy)*.02}FL.push(q.x+.5,q.y+.5,-1,q.s,q.r+Math.sin(now/5000+q.q*9)*.4,q.q,q.k,0)}
-if(fall){const a=Math.min(1,fall.t/.24);for(const[x,y]of plan&&plan[1]?plan:[[fall.x,fall.y]])EL.push(x+.5,y+.5,1+22*(1-a*a),.8,.8,.95,0,0,.8,.9,.95,9)}
+if(fall){const a=Math.min(1,fall.t/.24);for(const[x,y]of plan&&plan[1]?plan:[[fall.x,fall.y]])EL.push(x+.5,y+.5,1+22*(1-a*a),.8+.09*Math.sin(fall.t*60),.8+.09*Math.sin(fall.t*60),.95-.16*Math.sin(fall.t*60),0,0,.8,.9,.95,9)}
 for(const q of spray){q.t+=live;const z=q.z+q.vz*q.t-30*q.t*q.t;if(z<0){if(!q.done){q.done=1;trains.push({x:q.x+q.vx*q.t,y:q.y+q.vy*q.t,t:0,a:.05})}continue}EL.push(q.x+q.vx*q.t,q.y+q.vy*q.t,z,q.r,q.r,q.r,0,0,.8,.9,.95,9)}spray=spray.filter(q=>!q.done);
 if(state==='run'||state==='done'){if(dropOn){dropT+=dt*1.15;if(dropT>1.6)dropOn=0}}
 if(leap){const s=leap.t,h=32*s*(1-s),p=Math.atan2(32*(1-2*s)/16,1),a=Math.atan2(leap.dy,leap.dx),x=leap.x+.5+leap.dx*16*s,y=leap.y+.5+leap.dy*16*s,cp=Math.cos(p),sp=Math.sin(p),wg=Math.sin(s*26)*.25,on=(f,u,r,q,h2,yw,p2,c)=>EL.push(x+leap.dx*(f*cp-u*sp),y+leap.dy*(f*cp-u*sp),h+.3+f*sp+u*cp,r,q,h2,a+yw,p+p2,...c,8);
@@ -709,7 +728,7 @@ if(fly>.01){const t=now/1000,hs=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*437
 if(lvI===LAST&&state==='win'&&phase==='D')for(let k=0;k<3;k++){const s=i*3+k,tt=finT-hs(s,9)*3;if(tt<0)continue;const f=Math.exp(-tt/14)*Math.min(1,tt*2)*(.85+.15*Math.sin(t*9+s*3));GL.push(x+.5+Math.sin(tt*.5+s)*1.5+tt*.9,y+.5+Math.cos(tt*.4+s)*1.2-tt*.5,1.5+tt*2.6*(.7+.5*hs(s,4)),1.7,1.5*f,.8*f,.28*f,0)}})}
 const FI=[];for(const f of fish)FI.push(f.x+.5,f.y+.5,f.a,3.1*f.s,-f.ph,f.s%.1*10,0,0);for(const f of fry)FI.push(f.x+.5,f.y+.5,f.a,3.1*f.s,-f.ph,.3,0,0);
 rainK+=((state==='run'||state==='win'?.35:1)-rainK)*Math.min(1,dt*3); // the drizzle steps back while the player watches the wave
-const pic={now,U,rain:rainK,part:dropAt&&state==='win'?[dropAt[0]+.5,dropAt[1]+.5,ease(camK)]:[0,0,0],wave:waveH(),cam:camera(),fin,tilt:Math.min(1,ease(camK)*1.5),drop:[dropAt?dropAt[0]+.5:0,dropAt?dropAt[1]+.5:0,dropT,dropOn],trains,skaters,fish:FI,ell:EL,frogs:FRG,wings:WNG,flat:FL,glow:GL,lil:BUOYS.map(([x,y],k)=>({x:x+.5,y:y+.5,show:BUOYS[k].show||0,lit:wasLit[k]&&!closing?Math.min(1,(now-wasLit[k])/500):0}))};const si=standIn(now);if(WA.tier<0||si){const q=(si?si.c:glc).width/ov.width;pic.unit=size/N*q;pic.x0=ox*q;pic.y0=oy*q;pic.frogs3=[];for(let k=0;k<FRG.length;k+=8)pic.frogs3.push(FRG.slice(k,k+8));pic.fish=[];for(let k=0;k<FI.length;k+=8)pic.fish.push(FI.slice(k,k+8))}LASTP=pic;if(si)si.w.frame(pic);WA.frame(si?{...pic,fish:FI}:pic);
+const pic={now,U,rain:rainK,part:dropAt&&state==='win'?[...(fol>.5?[lily[0]+.5,lily[1]+.5]:[dropAt[0]+.5,dropAt[1]+.5]),ease(camK)*(fol>0&&fol<1?Math.abs(fol*2-1):1)]:[0,0,0],wave:waveH(),cam:camera(),fin,tilt:Math.min(1,ease(camK)*1.5),drop:[dropAt?dropAt[0]+.5:0,dropAt?dropAt[1]+.5:0,dropT,dropOn],trains,skaters,fish:FI,ell:EL,frogs:FRG,wings:WNG,flat:FL,glow:GL,lil:BUOYS.map(([x,y],k)=>({x:x+.5,y:y+.5,show:BUOYS[k].show||0,lit:wasLit[k]&&!closing?Math.min(1,(now-wasLit[k])/500):0}))};const si=standIn(now);if(WA.tier<0||si){const q=(si?si.c:glc).width/ov.width;pic.unit=size/N*q;pic.x0=ox*q;pic.y0=oy*q;pic.leaves=QS;pic.frogs3=[];for(let k=0;k<FRG.length;k+=8)pic.frogs3.push(FRG.slice(k,k+8));pic.fish=[];for(let k=0;k<FI.length;k+=8)pic.fish.push(FI.slice(k,k+8))}LASTP=pic;if(si)si.w.frame(pic);WA.frame(si?{...pic,fish:FI}:pic);
 // a slow machine gets fewer pixels, never fewer frames
 if(document.hidden||resting(now)||covered()){seen=0;slow=0}else{seen++;slow+=dt;if(seen>=90||slow>=2.5&&seen>=20){const m=slow/seen;if(m>.024&&!WB&&WA.tier>=0&&WA.ready()&&now>calm&&((heavy=WA.bench(LASTP,2))>m*550||(calm=now+15000,false))){if(heavy>120){store.set('pleso-max','-1|'+(Date.now()-12096e5+864e5));grade(-1)}else if(m>.055&&WA.tier>0)grade(WA.tier-1);else if(m>.024&&qual>(WA.tier>0?.6:.45)){qual=Math.max(.45,qual*(m>.045?.7:.85));reQ=1}else if(m>.024&&WA.tier>0)grade(WA.tier-1);else if(m>.09&&WA.tier===0){store.set('pleso-max','-1|'+(Date.now()-12096e5+864e5));grade(-1)}}seen=0;slow=0}}}
 let was='',heavy=0,calm=0; // heavy: how long one picture takes, ms; far too long means no stairs, straight to the simplest pond
@@ -721,15 +740,16 @@ const covered=()=>state!=='run'&&state!=='win'&&state!=='fall'&&menuEl.classList
 function frame(now){if(now-last<(covered()?95:resting(now)?27:10.4)&&now>=last)return // sixty pictures a second are enough for water; a faster screen would only heat the machine
 const dt=Math.max(0,Math.min(0.1,(now-last)/1000));last=now;   // a slow phone draws fewer frames, but its water keeps the same pace down to ten a second
 camK+=Math.sign(camGoal-camK)*Math.min(Math.abs(camGoal-camK),dt/camDur);
-foc+=Math.sign(focGoal-foc)*Math.min(Math.abs(focGoal-foc),dt/(focGoal?1.1:2.2));fly+=(flyGoal-fly)*Math.min(1,dt*0.7);
+foc+=Math.sign(focGoal-foc)*Math.min(Math.abs(focGoal-foc),dt/(focGoal?1.1:2.2));fly+=(flyGoal-fly)*Math.min(1,dt*0.7);fol+=Math.sign(folGoal-fol)*Math.min(Math.abs(folGoal-fol),dt/1.8);
 fin+=Math.sign(finGoal-fin)*Math.min(Math.abs(finGoal-fin),dt/(finGoal?1.6:0.6));
 for(const b of bursts)b.t+=dt*(state==='win'?1.1:1.6);
-BUOYS.forEach(([x,y],k)=>{const f=Math.min(1,MX[k]/T);if(f>=1&&!wasLit[k]){wasLit[k]=now;litOrder.push(k);bursts.push({x,y,t:0});if(LV.tune)note(LV.tune.f[k]);else if(phase!=='C')chime(litOrder.length-1)}
-const pop=wasLit[k]&&!closing?0.22*Math.exp(-Math.max(0,now-wasLit[k])/260):0,tg=closing?0:(f>=1?1:Math.pow(f,2.4)*0.9);disp[k]+=(tg-disp[k])*Math.min(1,dt*(closing?3:7));BUOYS[k].show=Math.max(0,disp[k])+pop});
+BUOYS.forEach(([x,y],k)=>{const f=Math.min(1,MX[k]/T);if(state==='run'&&!LV.tune&&f<1){const q=f<.45?0:f<.65?1:f<.85?2:3;if(q>rose[k]){rose[k]=q;mus('rise',k,px2(x),q)}}if(f>=1&&!wasLit[k]){wasLit[k]=now;litOrder.push(k);bursts.push({x,y,t:0});if(LV.tune)note(LV.tune.f[k],0,px2(x));else if(state!=='win')chime(litOrder.length-1)}
+// a flower opens like a spring let go: it runs a little past the mark and settles; in the slow replay it takes its time
+const lit=f>=1&&!closing,tg=closing?0:lit?1:Math.pow(f,2.4)*.62;if(lit){const o=phase==='C'?2.5:4.3,h=dt/3;for(let q=0;q<3;q++){dv[k]+=((tg-disp[k])*o*o-1.05*o*dv[k])*h;disp[k]+=dv[k]*h}}else{dv[k]=0;disp[k]+=(tg-disp[k])*Math.min(1,dt*(closing?3:7))}BUOYS[k].show=Math.max(0,disp[k])});
 if(state==='fall'&&fall){fall.t+=dt;if(fall.t>=0.24)drop(fall.x,fall.y)}
 if(state==='win')finale(dt,now);
 // a real wave of this length runs at about 0.9 m/s; it crosses the pond at that pace, then the long echo runs faster. Tunes keep their tempo
-else if(state==='run'){steps(dt*(LV.tune||tscale>1?1:.55+.45*Math.min(1,Math.max(0,(STEP-150)/160))),true);if(woke()){state='done';score();lastRes=MX.map(v=>v/T);const qk=MQ.findIndex(v=>v>=LV.Tq);explain(qk,1);say(tr('Жабка прокинулася: хвиля біля неї була зависока. ','The frog woke up: the wave near it was too high. ')+(STONE?tr('Поставте камінь на шляху хвилі.','Put your stone in the wave’s way.'):tr('Торкніться жабки: луна покаже, звідки кидати не можна.','Tap the frog: its echo shows where not to drop.')))}
+else if(state==='run'){steps(dt*(LV.tune||tscale>1?1:.55+.45*Math.min(1,Math.max(0,(STEP-150)/160))),true);if(woke()){state='done';score();lastRes=MX.map(v=>v/T);const qk=MQ.findIndex(v=>v>=LV.Tq);explain(qk,1);hopTo(qk);say(tr('Жабка прокинулася: хвиля біля неї була зависока. ','The frog woke up: the wave near it was too high. ')+(STONE?tr('Поставте камінь на шляху хвилі.','Put your stone in the wave’s way.'):tr('Торкніться жабки: луна покаже, звідки кидати не можна.','Tap the frog: its echo shows where not to drop.')))}
 else if(MX.every(v=>v>=T)){if(!LV.tune){if(!QS.length||STEP>=STEPS)win();else{tscale=3;say(tr('Латаття розкрилися. Тихо: хвиля ще не вщухла біля жабки…','The lilies are open. Hush: the wave near the frog has not settled yet…'))}}else{const j=judge();lastJ=j;if(j.ok){stars=j.err<=7?3:j.err<=13?2:1;win()}else{state='done';score();say((j.ord.every((k,i)=>LV.tune.f[k]===LV.tune.f[i])?tr('Порядок правильний, але ритм не той: порівняйте смужки «треба» і «вийшло».','Right order, wrong rhythm: compare the “goal” and “was” rows.'):tr('Ноти прозвучали не в тому порядку. Цифри біля латать показують, як вийшло.','The notes came in the wrong order. The numbers show what happened.')))}}}
 else if(STEP>=STEPS&&LV.tune){state='done';score();lastJ=judge();say(tr('Хвиля не дійшла до всіх латать. Спробуйте з іншого місця.','The wave did not reach every lily. Try another spot.'))}
 else if(STEP>=STEPS){state='done';score();lastRes=MX.map(v=>v/T);const lit=MX.filter(v=>v>=T).length,low=Math.min(99,Math.round(Math.min(...lastRes)*100));
@@ -737,7 +757,7 @@ const wk=lastRes.indexOf(Math.min(...lastRes)),text=because=>say((BUOYS.length>1
 else if(state==='done'&&STEP<STEPS*3){simTick();simTick()}
 if(state==='run'&&STEP>430&&tscale===1)tscale=2;if(state==='idle'){if(solStep())echoStep(dt)}if(splash)splash.t+=dt*2;around(dt);
 tend(dt);picture(now,dt);
-if(state!==was){was=state;if(state==='done')subText()}
+if(state!==was){if(state==='done'&&was==='run')mus(woke()?'frog':'miss',px2(woke()&&QS[0]?QS[0][0]:60));was=state;if(state==='done')subText()}
 overlay(now)}
 // the next picture is ordered before this one is drawn: an error costs one picture, not the game. If they all fail, the simplest pond takes over
 let failed=0,beat=0;
@@ -749,19 +769,20 @@ function canStone(x,y){const L=LV,r=STONE[2],[cx,cy,rx,ry]=L.pond;if(((x-cx)/(rx
 function moveStone(x,y){if(x===STONE[0]&&y===STONE[1])return;dragBad=!canStone(x,y);if(!dragBad){STONE=[x,y,STONE[2]];paintRocks()}}
 function dropStone(){dragS=false;dragBad=false;if(hintLv>=2&&Math.hypot(STONE[0]-LV.stoneBest[0],STONE[1]-LV.stoneBest[1])<7){STONE=[...LV.stoneBest,STONE[2]];paintRocks()}buildLevel(LV,STONE);ttKey='';marks=[];echoRedo()}
 stage.addEventListener('pointermove',e=>{const c=cell(e);if(dragS){moveStone(...c);hover=null;return}if(e.pointerType==='mouse'||isDown)hover=c;stage.style.cursor=onStone(...c)?'grab':state==='idle'&&echoAt(...c)?'pointer':''});
-addEventListener('pointerdown',()=>au());stage.addEventListener('pointerdown',e=>{if(e.target.closest('#card'))return;isDown=true;hover=cell(e);if(onStone(...hover)){dragS=true;hover=null;try{stage.setPointerCapture(e.pointerId)}catch(q){}}});
+addEventListener('pointerdown',()=>au());stage.addEventListener('pointerdown',e=>{if(e.target.closest('#card'))return;isDown=true;hover=cell(e);if(onStone(...hover)){dragS=true;mus('lift',px2(STONE[0]));hover=null;try{stage.setPointerCapture(e.pointerId)}catch(q){}}});
 stage.addEventListener('pointerleave',()=>{hover=null;isDown=false});stage.addEventListener('pointercancel',()=>{if(dragS)dropStone();hover=null;isDown=false});
 function skipRep(){if(state!=='win'||(phase!=='C0'&&phase!=='C'))return;if(phase==='C0'){simReset();dropAll()}while(!MX.every(v=>v>=T)&&STEP<STEPS)simTick();const tn=performance.now();BUOYS.forEach((_,k)=>{if(MX[k]>=T&&!wasLit[k]){wasLit[k]=tn;litOrder.push(k)}}); // open them quietly: no chord of every chime at once
 phase='D';finT=0;finGoal=1;flyGoal=1;dropOn=0;focGoal=0;tscale=0.12;dusk();$('rep').classList.remove('on')}
-stage.addEventListener('pointerup',e=>{if(!isDown)return;isDown=false;if(dragS){dropStone();idleText();if(hintLv>=2)showHint();return}if(state==='win'){skipRep();return}if(state==='run'){tscale=4;return}if(state==='done'){reset();if(e.pointerType!=='mouse')hover=null;return}if(state!=='idle'||camK>0.01)return;let[x,y]=snap(...cell(e));if(e.pointerType!=='mouse')hover=null;const b=echoAt(x,y);if(b){if(LV.tune)note(LV.tune.f[b.k]);else echoGo(b);return}
+stage.addEventListener('pointerup',e=>{if(!isDown)return;isDown=false;if(dragS){mus('put',px2(STONE[0]));dropStone();idleText();if(hintLv>=2)showHint();return}if(state==='win'){skipRep();return}if(state==='run'){tscale=4;return}if(state==='done'){reset();if(e.pointerType!=='mouse')hover=null;return}if(state!=='idle'||camK>0.01)return;let[x,y]=snap(...cell(e));if(e.pointerType!=='mouse')hover=null;const b=echoAt(x,y);if(b){if(LV.tune)note(LV.tune.f[b.k]);else echoGo(b);return}
 if(plan&&Math.hypot(plan[0][0]-x,plan[0][1]-y)<7){plan=null;idleText();return}
 if(e.pointerType!=='mouse')[x,y]=toBright(x,y);
-if(x<1||y<1||x>=N-1||y>=N-1||blk[y*N+x]){say(tr('Сюди кинути не можна. Киньте краплю у воду.','Not here. Place the drop on open water.'));return}
-if(!canDrop(x,y)){say(tr('Занадто близько до латаття або жабки. Киньте краплю трохи далі.','Too close to a lily or a frog. Place the drop a little farther away.'));return}
+if(x<1||y<1||x>=N-1||y>=N-1||blk[y*N+x]){mus('no');say(tr('Сюди кинути не можна. Киньте краплю у воду.','Not here. Place the drop on open water.'));return}
+if(!canDrop(x,y)){mus('no');say(tr('Занадто близько до латаття або жабки. Киньте краплю трохи далі.','Too close to a lily or a frog. Place the drop a little farther away.'));return}
 if(LV.drops===2){if(!plan){plan=[[x,y]];idleText();if(hintLv>=2)showHint();return}plan.push([x,y]);startFall(...plan[0]);return}startFall(x,y)});
-$('listen').onclick=$('clisten').onclick=listen;$('again').onclick=reset;$('hint').onclick=hint;$('next').onclick=next;$('cgo').onclick=begin;
-$('snd').onclick=()=>{muted=!muted;store.set('pleso-mute',muted?'1':'0');sndLabel();if(muted){if(AC)AC.suspend()}else{au();chime(0)}};
-$('lang').onclick=()=>{lang=lang==='uk'?'en':'uk';store.set('pleso-lang',lang);paintText();if(state==='idle')idleText();else $('msg').textContent=''};$('ponds').onclick=()=>menu(1);$('mclose').onclick=()=>menu(0);
+$('listen').onclick=$('clisten').onclick=listen;$('again').onclick=reset;$('hint').onclick=()=>{if(state==='idle'||state==='done')mus('hint');hint()};$('next').onclick=next;$('cgo').onclick=begin;
+// one button, three steps: everything, the pond without music, silence
+$('snd').onclick=()=>{if(muted){muted=false;nomus=false}else if(!nomus&&MU)nomus=true;else muted=true;store.set('pleso-mute',muted?'1':'0');store.set('pleso-nomusic',nomus?'1':'0');sndLabel();if(muted){if(AC)AC.suspend()}else{au();if(nomus)plink(60,.12);else mus('start')}};
+$('lang').onclick=()=>{lang=lang==='uk'?'en':'uk';store.set('pleso-lang',lang);paintText();if(state==='idle')idleText();else $('msg').textContent=''};$('ponds').onclick=()=>{menu(1);mus('menu')};$('mclose').onclick=()=>{menu(0);mus('back')};
 addEventListener('keydown',e=>{if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;if($('menu').classList.contains('on')){if(e.code==='Escape')menu(0);return}
 if(state==='card'){if(e.code==='Enter'||e.code==='Space'){e.preventDefault();begin()}return}
 if(e.code==='Space'&&state==='win'){e.preventDefault();skipRep()}if(e.code==='KeyM'){e.preventDefault();listen()}if(e.code==='KeyR'){e.preventDefault();reset()}if(e.code==='KeyH'){e.preventDefault();hint()}if(e.code==='KeyN'&&state==='win'){e.preventDefault();next()}});
